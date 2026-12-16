@@ -1,0 +1,13 @@
+# Architecture Decision Records
+
+Short records of significant decisions: context, decision, consequences.
+New ADRs are appended with the next number; superseded ones are marked, never deleted.
+
+| #    | Title                                                      | Status   |
+|------|------------------------------------------------------------|----------|
+| 0001 | [Layered architecture](0001-layered-architecture.md)       | Accepted |
+| 0002 | [Money representation](0002-money-representation.md)       | Accepted |
+| 0003 | [Double-entry ledger and fund holds](0003-double-entry-ledger-and-holds.md) | Accepted |
+| 0004 | [Two-layer idempotency](0004-two-layer-idempotency.md)     | Accepted |
+| 0005 | [Error model](0005-error-model.md)                         | Accepted |
+| 0006 | [Real infrastructure in integration tests](0006-real-infrastructure-in-tests.md) | Accepted |
