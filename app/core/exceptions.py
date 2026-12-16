@@ -108,3 +108,11 @@ class AmountLimitExceededError(BusinessRuleViolationError):
 class CurrencyMismatchError(BusinessRuleViolationError):
     code = "currency_mismatch"
     default_message = "All accounts of a money movement must use the transaction currency."
+
+
+# ---------------------------------------------------------------- pagination
+
+
+class InvalidCursorError(BusinessRuleViolationError):
+    code = "invalid_cursor"
+    default_message = "The pagination cursor is invalid."

@@ -20,6 +20,7 @@ from app.services.accounts import AccountService
 from app.services.auth import AuthService
 from app.services.deposit import DepositService
 from app.services.health import HealthService
+from app.services.ledger_integrity import LedgerIntegrityService
 from app.services.users import UserService
 
 # auto_error=False: a missing header goes through our error envelope, not FastAPI's 403.
@@ -102,6 +103,10 @@ def get_deposit_service(uow: UowDep, settings: SettingsDep) -> DepositService:
     return DepositService(uow, settings)
 
 
+def get_ledger_integrity_service(uow: UowDep) -> LedgerIntegrityService:
+    return LedgerIntegrityService(uow)
+
+
 def get_health_service(resources: ResourcesDep) -> HealthService:
     return HealthService(
         probes={
@@ -117,3 +122,4 @@ UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 AccountServiceDep = Annotated[AccountService, Depends(get_account_service)]
 DepositServiceDep = Annotated[DepositService, Depends(get_deposit_service)]
 HealthServiceDep = Annotated[HealthService, Depends(get_health_service)]
+LedgerIntegrityServiceDep = Annotated[LedgerIntegrityService, Depends(get_ledger_integrity_service)]

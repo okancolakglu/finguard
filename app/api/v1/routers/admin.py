@@ -1,13 +1,21 @@
 """Back-office endpoints. Every route here requires the ADMIN role."""
 
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
-from app.api.deps import AccountServiceDep, AdminUser, DepositServiceDep, require_roles
+from app.api.deps import (
+    AccountServiceDep,
+    AdminUser,
+    DepositServiceDep,
+    LedgerIntegrityServiceDep,
+    require_roles,
+)
 from app.api.v1.responses import error_responses
 from app.models.enums import Role
 from app.schemas.account import AccountResponse, AccountStatusUpdateRequest
+from app.schemas.ledger import DiscrepancyResponse, LedgerVerificationResponse
 from app.schemas.transaction import DepositRequest, DepositResponse, TransactionResponse
 
 router = APIRouter(
@@ -47,4 +55,22 @@ async def deposit(
     return DepositResponse(
         transaction=TransactionResponse.model_validate(result.transaction),
         account=AccountResponse.model_validate(result.account),
+    )
+
+
+@router.get(
+    "/ledger/verify",
+    summary="Reconcile balances against the ledger (empty list = healthy)",
+)
+async def verify_ledger(
+    service: LedgerIntegrityServiceDep,
+    account_id: Annotated[uuid.UUID | None, Query(description="Limit to one account")] = None,
+) -> LedgerVerificationResponse:
+    if account_id is None:
+        discrepancies = await service.verify_all()
+    else:
+        discrepancies = await service.verify_account(account_id)
+    return LedgerVerificationResponse(
+        healthy=not discrepancies,
+        discrepancies=[DiscrepancyResponse.model_validate(d) for d in discrepancies],
     )

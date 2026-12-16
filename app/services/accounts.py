@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 import structlog
 
@@ -7,6 +8,7 @@ from app.core.exceptions import AccountNotFoundError
 from app.models.account import Account
 from app.models.account_stats import AccountStats
 from app.models.enums import AccountStatus, Currency, Role
+from app.models.ledger_entry import LedgerEntry
 from app.models.user import User
 from app.repositories.unit_of_work import UnitOfWork
 
@@ -14,6 +16,12 @@ from app.repositories.unit_of_work import UnitOfWork
 _STAFF_ROLES = frozenset({Role.ANALYST, Role.ADMIN})
 
 logger = structlog.get_logger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class LedgerPage:
+    entries: Sequence[LedgerEntry]
+    next_before_seq: int | None  # pass back to continue; None on the last page
 
 
 class AccountService:
@@ -38,6 +46,15 @@ class AccountService:
         if account is None or not self._can_view(actor, account):
             raise AccountNotFoundError
         return account
+
+    async def get_ledger(
+        self, actor: User, account_id: uuid.UUID, before_seq: int | None, limit: int
+    ) -> LedgerPage:
+        """Newest first. Keyset on entry_seq: stable when new entries arrive meanwhile."""
+        await self.get_account(actor, account_id)  # same visibility rules (404 otherwise)
+        rows = await self._uow.ledger.list_page(account_id, before_seq, limit + 1)
+        entries, has_more = rows[:limit], len(rows) > limit
+        return LedgerPage(entries, entries[-1].entry_seq if has_more else None)
 
     async def set_status(
         self, actor: User, account_id: uuid.UUID, status: AccountStatus
