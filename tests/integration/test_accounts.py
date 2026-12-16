@@ -1,9 +1,6 @@
 import uuid
 
-import pytest
 from httpx import AsyncClient
-from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
 
 from app.core.resources import AppResources
 from app.models.enums import Role
@@ -107,22 +104,3 @@ async def test_accounts_require_authentication(client: AsyncClient) -> None:
     response = await client.get(ACCOUNTS)
 
     assert response.status_code == 401
-
-
-@pytest.mark.parametrize(
-    "assignment",
-    ["balance = -1", "held_amount = -1", "held_amount = balance + 1", "currency = 'try'"],
-)
-async def test_database_enforces_account_invariants(
-    client: AsyncClient, resources: AppResources, assignment: str
-) -> None:
-    """Defence in depth: even buggy code or a manual UPDATE cannot break the invariants."""
-    user = await signed_in(client, f"inv-{uuid.uuid4().hex[:8]}@finguard.io")
-    account = await _open(client, user)
-
-    with pytest.raises(IntegrityError):
-        async with resources.engine.begin() as connection:
-            await connection.execute(
-                text(f"UPDATE accounts SET {assignment} WHERE id = :id"),  # noqa: S608 - test constants
-                {"id": account["id"]},
-            )

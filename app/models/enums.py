@@ -12,6 +12,7 @@ class Role(StrEnum):
 class AccountStatus(StrEnum):
     ACTIVE = "ACTIVE"
     FROZEN = "FROZEN"
+    CLOSED = "CLOSED"
 
 
 class Currency(StrEnum):
@@ -21,3 +22,21 @@ class Currency(StrEnum):
     USD = "USD"
     EUR = "EUR"
     GBP = "GBP"
+
+
+class TransactionType(StrEnum):
+    TRANSFER = "TRANSFER"
+    DEPOSIT = "DEPOSIT"
+
+
+class TransactionStatus(StrEnum):
+    PENDING = "PENDING"
+    COMPLETED = "COMPLETED"
+    FLAGGED = "FLAGGED"
+    REJECTED = "REJECTED"
+    FAILED = "FAILED"
+
+
+class LedgerDirection(StrEnum):
+    DEBIT = "DEBIT"  # decreases the account balance
+    CREDIT = "CREDIT"  # increases the account balance

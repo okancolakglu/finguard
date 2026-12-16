@@ -3,7 +3,9 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.account import AccountRepository
+from app.repositories.ledger import LedgerRepository
 from app.repositories.refresh_token import RefreshTokenRepository
+from app.repositories.transaction import TransactionRepository
 from app.repositories.user import UserRepository
 
 
@@ -19,6 +21,8 @@ class UnitOfWork:
         self.users = UserRepository(session)
         self.refresh_tokens = RefreshTokenRepository(session)
         self.accounts = AccountRepository(session)
+        self.transactions = TransactionRepository(session)
+        self.ledger = LedgerRepository(session)
 
     async def commit(self) -> None:
         await self._session.commit()

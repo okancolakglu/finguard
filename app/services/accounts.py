@@ -5,6 +5,7 @@ import structlog
 
 from app.core.exceptions import AccountNotFoundError
 from app.models.account import Account
+from app.models.account_stats import AccountStats
 from app.models.enums import AccountStatus, Currency, Role
 from app.models.user import User
 from app.repositories.unit_of_work import UnitOfWork
@@ -20,7 +21,10 @@ class AccountService:
         self._uow = uow
 
     async def open_account(self, owner: User, currency: Currency) -> Account:
-        account = await self._uow.accounts.add(Account(owner_id=owner.id, currency=currency))
+        # Stats row is inserted in the same flush/transaction (fraud baseline).
+        account = await self._uow.accounts.add(
+            Account(owner_id=owner.id, currency=currency, stats=AccountStats())
+        )
         await self._uow.commit()
         logger.info("account_opened", account_id=str(account.id), owner_id=str(owner.id))
         return account
@@ -39,7 +43,7 @@ class AccountService:
         self, actor: User, account_id: uuid.UUID, status: AccountStatus
     ) -> Account:
         account = await self._uow.accounts.get_for_update(account_id)
-        if account is None:
+        if account is None or account.is_system:
             raise AccountNotFoundError
         account.status = status
         await self._uow.commit()
@@ -53,4 +57,6 @@ class AccountService:
 
     @staticmethod
     def _can_view(actor: User, account: Account) -> bool:
+        if account.is_system:  # treasury accounts never surface through user endpoints
+            return False
         return account.owner_id == actor.id or actor.role in _STAFF_ROLES

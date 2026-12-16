@@ -2,12 +2,21 @@
 
 import uuid
 from dataclasses import dataclass
+from decimal import Decimal
 
 from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.core.resources import AppResources
-from app.models.enums import Role
+from app.db.base import utcnow
+from app.models.account import Account
+from app.models.account_stats import AccountStats
+from app.models.enums import Role, TransactionStatus, TransactionType
+from app.models.transaction import Transaction
+from app.models.user import User
+from app.repositories.unit_of_work import UnitOfWork
+from app.services.ledger import post_double_entry
+from app.services.ledger_integrity import Discrepancy, LedgerIntegrityService
 
 PASSWORD = "correct horse battery staple"
 
@@ -64,3 +73,49 @@ async def signed_in(
         await set_role(resources, user_id, role)
     tokens = await login(client, email)
     return LoggedInUser(user_id, email, tokens["access_token"], tokens["refresh_token"])
+
+
+async def create_customer_account(
+    resources: AppResources, currency: str = "TRY"
+) -> tuple[uuid.UUID, uuid.UUID]:
+    """Insert a user and an account directly (no argon2 round-trip): (user_id, account_id)."""
+    async with resources.session_factory() as session:
+        user = User(email=f"{uuid.uuid4().hex}@finguard.io", password_hash="not-a-real-hash")
+        session.add(user)
+        await session.flush()
+        account = Account(owner_id=user.id, currency=currency, stats=AccountStats())
+        session.add(account)
+        await session.commit()
+        return user.id, account.id
+
+
+async def verify_ledger(resources: AppResources) -> list[Discrepancy]:
+    async with resources.session_factory() as session:
+        return await LedgerIntegrityService(UnitOfWork(session)).verify_all()
+
+
+async def credit_from_treasury(
+    resources: AppResources, account_id: uuid.UUID, amount: str
+) -> uuid.UUID:
+    """Move money treasury -> account with the posting primitive; returns the treasury id."""
+    async with resources.session_factory() as session:
+        uow = UnitOfWork(session)
+        target = await uow.accounts.get(account_id)
+        assert target is not None
+        treasury = await uow.accounts.get_or_create_system_account(target.currency)
+        await uow.accounts.get_for_update_ordered([treasury.id, target.id])
+        transaction = await uow.transactions.add(
+            Transaction(
+                type=TransactionType.DEPOSIT,
+                status=TransactionStatus.COMPLETED,
+                amount=Decimal(amount),
+                currency=target.currency,
+                source_account_id=treasury.id,
+                destination_account_id=target.id,
+                initiated_by=target.owner_id,
+                completed_at=utcnow(),
+            )
+        )
+        await post_double_entry(uow, transaction, debit=treasury, credit=target)
+        await uow.commit()
+        return treasury.id

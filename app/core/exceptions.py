@@ -90,3 +90,11 @@ class AccountNotFoundError(NotFoundError):
 class AccountAlreadyExistsError(ConflictError):
     code = "account_already_exists"
     default_message = "You already have an account in this currency."
+
+
+# ---------------------------------------------------------------- ledger
+
+
+class CurrencyMismatchError(BusinessRuleViolationError):
+    code = "currency_mismatch"
+    default_message = "All accounts of a money movement must use the transaction currency."

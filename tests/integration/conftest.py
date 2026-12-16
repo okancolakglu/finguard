@@ -23,6 +23,7 @@ from app.core.config import Settings
 from app.core.resources import AppResources
 from app.db.base import Base
 from app.main import create_app
+from tests.integration.helpers import verify_ledger
 
 ROOT = Path(__file__).resolve().parents[2]
 ENV_TEST_FILE = ROOT / ".env.test"
@@ -72,6 +73,13 @@ async def _reset_state(resources: AppResources) -> None:
     async with resources.engine.begin() as connection:
         await connection.execute(text(f"TRUNCATE {tables} CASCADE"))
     await resources.redis.flushdb()
+
+
+@pytest.fixture
+async def healthy_ledger(resources: AppResources) -> AsyncIterator[None]:
+    """After a money-moving test, the books must still reconcile (runs before cleanup)."""
+    yield
+    assert await verify_ledger(resources) == []
 
 
 @pytest.fixture
