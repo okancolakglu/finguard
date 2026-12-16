@@ -12,13 +12,10 @@ from typing import Annotated, Final
 
 from pydantic import BeforeValidator, PlainSerializer, WithJsonSchema
 
-MONEY_QUANTUM = Decimal("0.0001")
+from app.core.money import format_money
+
 _MONEY_PATTERN: Final = r"^\d{1,15}(\.\d{1,4})?$"
 _MONEY_RE: Final = re.compile(_MONEY_PATTERN)
-
-
-def format_money(value: Decimal) -> str:
-    return str(value.quantize(MONEY_QUANTUM))
 
 
 def parse_money(value: object) -> Decimal:
@@ -34,6 +31,8 @@ def parse_money(value: object) -> Decimal:
         raise ValueError(msg)
     return amount
 
+
+__all__ = ["MoneyIn", "MoneyOut", "format_money", "parse_money"]
 
 MoneyOut = Annotated[Decimal, PlainSerializer(format_money, return_type=str)]
 MoneyIn = Annotated[

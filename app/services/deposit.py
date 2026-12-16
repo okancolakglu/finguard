@@ -12,6 +12,7 @@ from app.core.exceptions import (
     AccountNotFoundError,
     AmountLimitExceededError,
 )
+from app.core.money import format_money
 from app.db.base import utcnow
 from app.models.account import Account
 from app.models.enums import AccountStatus, TransactionStatus, TransactionType
@@ -66,6 +67,17 @@ class DepositService:
             )
         )
         await post_double_entry(self._uow, transaction, debit=treasury, credit=target)
+        await self._uow.audit_logs.record(
+            actor_id=actor.id,
+            action="account.deposit",
+            entity="account",
+            entity_id=target.id,
+            meta={
+                "transaction_id": str(transaction.id),
+                "amount": format_money(amount),
+                "currency": target.currency,
+            },
+        )
         await self._uow.commit()
         logger.info(
             "deposit_completed",

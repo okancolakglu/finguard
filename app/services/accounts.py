@@ -62,7 +62,14 @@ class AccountService:
         account = await self._uow.accounts.get_for_update(account_id)
         if account is None or account.is_system:
             raise AccountNotFoundError
-        account.status = status
+        previous, account.status = account.status, status
+        await self._uow.audit_logs.record(
+            actor_id=actor.id,
+            action="account.status_changed",
+            entity="account",
+            entity_id=account.id,
+            meta={"from": previous.value, "to": status.value},
+        )
         await self._uow.commit()
         logger.info(
             "account_status_changed",
