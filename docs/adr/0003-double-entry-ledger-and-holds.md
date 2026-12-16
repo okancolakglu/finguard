@@ -1,6 +1,8 @@
 # 0003. Double-entry ledger and fund holds
 
-- Status: Accepted
+- Status: Superseded in part by [0010](0010-ledger-as-source-of-truth.md) and
+  [0011](0011-treasury-system-accounts.md). The "system clearing account" is now one
+  treasury account per currency, and the user-facing CHECKs exempt system accounts.
 - Date: 2026-12-16
 
 ## Context

@@ -51,6 +51,20 @@ make check             # everything CI runs
 make revision m="..."  # autogenerate an Alembic migration
 ```
 
+Notes for Windows with Smart App Control enabled. Smart App Control blocks unsigned native
+binaries, which affects several tools:
+- Use the python.org Python 3.12 (`uv` setting `python-preference = "only-system"`),
+  because uv-managed Python builds are unsigned.
+- `pyproject.toml` sets `[tool.uv] no-binary-package = ["mypy"]`. `uv sync` then builds the
+  locked mypy as pure Python instead of the mypyc-compiled wheel. Results are identical;
+  a full check takes about 30 s instead of about 10 s.
+- The Makefile runs tools as `uv run python -m <tool>`, not through uv's `.exe`
+  launchers.
+- Keep the virtualenv outside OneDrive, for example
+  `UV_PROJECT_ENVIRONMENT=C:/Users/<you>/.venvs/finguard`, because sync locks files.
+- Use `127.0.0.1`, not `localhost`: Windows tries `::1` first and adds about 2 s to
+  every connection.
+
 ## Architecture
 
 ```
@@ -90,9 +104,104 @@ All endpoints are under `/api/v1`. Authenticate with `Authorization: Bearer <acc
 | `POST /accounts`               | any user            | Open an account (one per currency)            |
 | `GET /accounts`                | any user            | List own accounts                             |
 | `GET /accounts/{id}`           | owner, ANALYST, ADMIN | Account details (404 for others)            |
-| `PATCH /accounts/{id}/status`  | ADMIN               | Freeze / unfreeze                             |
+| `GET /accounts/{id}/ledger`    | owner, ANALYST, ADMIN | Ledger entries, newest first; `?cursor=&limit=` (1–200) |
+| `PATCH /admin/accounts/{id}/status` | ADMIN          | Freeze / unfreeze (audited)                   |
+| `POST /admin/accounts/{id}/deposit` | ADMIN          | Deposit from the currency treasury (audited)  |
+| `GET /admin/ledger/verify`     | ADMIN               | Integrity check; `?account_id=` for one account |
 
 Money is always serialized as a string with four decimals, for example `"125.5000"`.
+Request amounts must be strings too. Floats, values <= 0, values with more than four
+decimals, and deposits above `MAX_DEPOSIT_AMOUNT` are rejected with 422. System
+(treasury) accounts return 404 on every user-facing endpoint.
+
+## Data model
+
+```mermaid
+erDiagram
+    users ||--o{ refresh_tokens : "has sessions"
+    users ||--o{ accounts : owns
+    users ||--o{ transactions : initiates
+    users ||--o{ audit_logs : "acts in"
+    accounts ||--o| account_stats : "fraud baseline"
+    accounts ||--o{ ledger_entries : "is posted to"
+    transactions ||--|{ ledger_entries : "settles as"
+    accounts ||--o{ transactions : "source / destination"
+
+    users {
+        uuid id PK
+        string email UK
+        string password_hash "argon2id"
+        enum role "USER | ANALYST | ADMIN"
+        bool is_active
+    }
+    refresh_tokens {
+        uuid id PK
+        uuid user_id FK
+        uuid family_id "rotation family"
+        char token_hash UK "SHA-256"
+        timestamptz expires_at
+        timestamptz revoked_at
+        uuid replaced_by_id FK
+    }
+    accounts {
+        uuid id PK
+        uuid owner_id FK "NULL for treasury"
+        char currency "ISO 4217"
+        bool is_system "treasury"
+        numeric balance "cache of the ledger"
+        numeric held_amount
+        enum status "ACTIVE | FROZEN | CLOSED"
+    }
+    account_stats {
+        uuid account_id PK
+        bigint tx_count
+        numeric mean_amount "Welford"
+        numeric m2 "Welford"
+    }
+    transactions {
+        uuid id PK
+        enum type
+        enum status
+        numeric amount
+        char currency
+        uuid source_account_id FK
+        uuid destination_account_id FK
+        uuid initiated_by FK
+        string reference
+    }
+    ledger_entries {
+        uuid id PK
+        uuid transaction_id FK
+        uuid account_id FK
+        bigint entry_seq "gap-free per account"
+        enum direction "DEBIT | CREDIT"
+        numeric amount
+        numeric balance_after
+    }
+    audit_logs {
+        uuid id PK
+        uuid actor_id FK
+        string action
+        string entity
+        uuid entity_id
+        jsonb meta
+    }
+```
+
+Invariants:
+- `ledger_entries` and `audit_logs` are append-only. A database trigger rejects
+  `UPDATE` and `DELETE`.
+- Every transaction's entries sum to zero.
+- Per account, `SUM(credits) - SUM(debits) == balance`, and the `balance_after` chain is
+  continuous.
+- The sum of all balances, treasury included, is zero. Treasury accounts (one per
+  currency) are the counterparty for money entering the system, so their balance goes
+  negative.
+- `GET /admin/ledger/verify` checks all of these.
+
+See ADRs [0010](docs/adr/0010-ledger-as-source-of-truth.md),
+[0011](docs/adr/0011-treasury-system-accounts.md) and
+[0012](docs/adr/0012-append-only-enforcement.md).
 
 ## Operational endpoints
 

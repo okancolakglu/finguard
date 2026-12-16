@@ -7,10 +7,13 @@ New ADRs are appended with the next number; superseded ones are marked, never de
 |------|------------------------------------------------------------|----------|
 | 0001 | [Layered architecture](0001-layered-architecture.md)       | Accepted |
 | 0002 | [Money representation](0002-money-representation.md)       | Accepted |
-| 0003 | [Double-entry ledger and fund holds](0003-double-entry-ledger-and-holds.md) | Accepted |
+| 0003 | [Double-entry ledger and fund holds](0003-double-entry-ledger-and-holds.md) | Superseded in part (0010, 0011) |
 | 0004 | [Two-layer idempotency](0004-two-layer-idempotency.md)     | Accepted |
 | 0005 | [Error model](0005-error-model.md)                         | Accepted |
 | 0006 | [Real infrastructure in integration tests](0006-real-infrastructure-in-tests.md) | Accepted |
 | 0007 | [Authentication tokens](0007-authentication-tokens.md)     | Accepted |
 | 0008 | [Authorization (RBAC)](0008-authorization-rbac.md)         | Accepted |
 | 0009 | [Unit of work and transaction boundaries](0009-unit-of-work.md) | Accepted |
+| 0010 | [Ledger as the source of truth](0010-ledger-as-source-of-truth.md) | Accepted |
+| 0011 | [Treasury (system) accounts](0011-treasury-system-accounts.md) | Accepted |
+| 0012 | [Append-only enforcement in the database](0012-append-only-enforcement.md) | Accepted |
