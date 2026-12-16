@@ -1,0 +1,24 @@
+"""Unit of work: one session (= one transaction) shared by the repositories of a use case."""
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.repositories.account import AccountRepository
+from app.repositories.refresh_token import RefreshTokenRepository
+from app.repositories.user import UserRepository
+
+
+class UnitOfWork:
+    """Services call ``commit()`` exactly once, when the use case succeeded.
+
+    Anything not committed is rolled back when the owning session closes, so an
+    exception anywhere in a request leaves the database untouched.
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+        self.users = UserRepository(session)
+        self.refresh_tokens = RefreshTokenRepository(session)
+        self.accounts = AccountRepository(session)
+
+    async def commit(self) -> None:
+        await self._session.commit()

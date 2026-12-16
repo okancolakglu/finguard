@@ -40,3 +40,53 @@ class AuthenticationError(DomainError):
 class PermissionDeniedError(DomainError):
     code = "permission_denied"
     default_message = "You do not have permission to perform this action."
+
+
+# ---------------------------------------------------------------- authentication
+
+
+class InvalidCredentialsError(AuthenticationError):
+    # One message for unknown email and wrong password: no user enumeration.
+    code = "invalid_credentials"
+    default_message = "Invalid email or password."
+
+
+class InvalidTokenError(AuthenticationError):
+    code = "invalid_token"
+    default_message = "The token is invalid or has expired."
+
+
+class RefreshTokenReuseError(AuthenticationError):
+    code = "refresh_token_reused"
+    default_message = "Refresh token reuse detected; all sessions of this login were revoked."
+
+
+# ---------------------------------------------------------------- users
+
+
+class EmailAlreadyRegisteredError(ConflictError):
+    code = "email_already_registered"
+    default_message = "An account with this email already exists."
+
+
+class UserNotFoundError(NotFoundError):
+    code = "user_not_found"
+    default_message = "User not found."
+
+
+class SelfRoleChangeError(BusinessRuleViolationError):
+    code = "cannot_change_own_role"
+    default_message = "Administrators cannot change their own role."
+
+
+# ---------------------------------------------------------------- accounts
+
+
+class AccountNotFoundError(NotFoundError):
+    code = "account_not_found"
+    default_message = "Account not found."
+
+
+class AccountAlreadyExistsError(ConflictError):
+    code = "account_already_exists"
+    default_message = "You already have an account in this currency."
