@@ -16,6 +16,7 @@ from app.infra.redis import ping_redis
 from app.models.enums import Role
 from app.models.user import User
 from app.repositories.unit_of_work import UnitOfWork
+from app.services.accounts import AccountService
 from app.services.auth import AuthService
 from app.services.health import HealthService
 from app.services.users import UserService
@@ -92,6 +93,10 @@ def get_user_service(uow: UowDep) -> UserService:
     return UserService(uow)
 
 
+def get_account_service(uow: UowDep) -> AccountService:
+    return AccountService(uow)
+
+
 def get_health_service(resources: ResourcesDep) -> HealthService:
     return HealthService(
         probes={
@@ -104,4 +109,5 @@ def get_health_service(resources: ResourcesDep) -> HealthService:
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+AccountServiceDep = Annotated[AccountService, Depends(get_account_service)]
 HealthServiceDep = Annotated[HealthService, Depends(get_health_service)]
