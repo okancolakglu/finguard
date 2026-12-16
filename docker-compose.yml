@@ -69,28 +69,6 @@ services:
       redis:
         condition: service_healthy
 
-  # Throwaway services for integration tests: `docker compose --profile test up -d --wait`
-  postgres-test:
-    image: postgres:16-alpine
-    profiles: [test]
-    environment:
-      POSTGRES_USER: finguard_test
-      POSTGRES_PASSWORD: finguard_test
-      POSTGRES_DB: finguard_test
-    ports:
-      - "127.0.0.1:5433:5432"
-    tmpfs:
-      - /var/lib/postgresql/data
-    healthcheck: *postgres-healthcheck
-
-  redis-test:
-    image: redis:7-alpine
-    profiles: [test]
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
-    ports:
-      - "127.0.0.1:6380:6379"
-    healthcheck: *redis-healthcheck
-
 volumes:
   pgdata:
   redisdata:

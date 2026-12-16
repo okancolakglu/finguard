@@ -1,0 +1,33 @@
+# Throwaway PostgreSQL + Redis for integration tests (data on tmpfs, nothing persists).
+# Independent of the main stack and of .env:
+#   docker compose -f docker-compose.test.yml up -d --wait
+name: finguard-test
+
+x-healthcheck: &healthcheck
+  interval: 2s
+  timeout: 3s
+  retries: 20
+
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: finguard_test
+      POSTGRES_PASSWORD: finguard_test
+      POSTGRES_DB: finguard_test
+    ports:
+      - "127.0.0.1:5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "pg_isready -U finguard_test -d finguard_test"]
+
+  redis-test:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "redis-cli", "ping"]

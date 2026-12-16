@@ -25,7 +25,7 @@ test-unit: ## Unit tests only (no infrastructure needed)
 	$(RUN) pytest -m "not integration"
 
 test-services: ## Start throwaway Postgres + Redis for integration tests
-	docker compose --profile test up -d --wait postgres-test redis-test
+	docker compose -f docker-compose.test.yml up -d --wait
 
 test-integration: test-services ## Integration tests against real Postgres + Redis
 	$(RUN) pytest -m integration
@@ -39,7 +39,8 @@ up: ## Build and start the stack (waits for health checks)
 	docker compose up --build -d --wait
 
 down: ## Stop the stack
-	docker compose --profile test down
+	docker compose down
+	docker compose -f docker-compose.test.yml down
 
 logs: ## Tail API logs
 	docker compose logs -f api
