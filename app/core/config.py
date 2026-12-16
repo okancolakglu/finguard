@@ -1,0 +1,80 @@
+"""Application settings, loaded and validated from environment variables."""
+
+from enum import StrEnum
+from functools import lru_cache
+from typing import Literal, Self
+
+from pydantic import Field, SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL
+
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
+
+
+class Environment(StrEnum):
+    LOCAL = "local"
+    TEST = "test"
+    PRODUCTION = "production"
+
+
+class Settings(BaseSettings):
+    """Typed configuration. Secrets are SecretStr so they never leak via repr or logs."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        frozen=True,
+    )
+
+    app_name: str = "FinGuard"
+    environment: Environment = Environment.LOCAL
+    log_level: LogLevel = "INFO"
+    log_json: bool = True
+
+    postgres_host: str = "localhost"
+    postgres_port: int = Field(default=5432, ge=1, le=65535)
+    postgres_user: str = "finguard"
+    postgres_password: SecretStr
+    postgres_db: str = "finguard"
+    db_pool_size: int = Field(default=10, ge=1)
+    db_max_overflow: int = Field(default=10, ge=0)
+
+    redis_host: str = "localhost"
+    redis_port: int = Field(default=6379, ge=1, le=65535)
+    redis_db: int = Field(default=0, ge=0, le=15)
+    redis_password: SecretStr | None = None
+
+    health_check_timeout_seconds: float = Field(default=2.0, gt=0)
+
+    fraud_flag_threshold: int = Field(default=40, ge=0, le=100)
+    fraud_reject_threshold: int = Field(default=80, ge=0, le=100)
+
+    @model_validator(mode="after")
+    def _check_fraud_thresholds(self) -> Self:
+        if self.fraud_flag_threshold >= self.fraud_reject_threshold:
+            msg = "FRAUD_FLAG_THRESHOLD must be lower than FRAUD_REJECT_THRESHOLD"
+            raise ValueError(msg)
+        return self
+
+    @property
+    def database_url(self) -> URL:
+        """Async SQLAlchemy URL. Its repr masks the password."""
+        return URL.create(
+            drivername="postgresql+asyncpg",
+            username=self.postgres_user,
+            password=self.postgres_password.get_secret_value(),
+            host=self.postgres_host,
+            port=self.postgres_port,
+            database=self.postgres_db,
+        )
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment is Environment.PRODUCTION
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Process-wide settings singleton (read once at startup)."""
+    return Settings()
