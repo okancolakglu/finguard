@@ -32,6 +32,9 @@ dev = [
 
 [tool.uv]
 package = false
+# Pure-Python mypy: its mypyc-compiled wheels are blocked by Windows Smart App Control.
+# Results are identical; only check speed differs (see README "Development").
+no-binary-package = ["mypy"]
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]

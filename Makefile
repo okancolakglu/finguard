@@ -1,5 +1,7 @@
 .DEFAULT_GOAL := help
-RUN := uv run --frozen
+# `python -m <tool>` instead of the tool's console script: uv's unsigned launcher .exe
+# files can be blocked by Windows Smart App Control; the signed python.exe is not.
+RUN := uv run --frozen python -m
 
 .PHONY: help install lint format typecheck test test-unit test-integration test-services \
         check up down logs migrate revision
