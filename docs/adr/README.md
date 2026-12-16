@@ -11,3 +11,6 @@ New ADRs are appended with the next number; superseded ones are marked, never de
 | 0004 | [Two-layer idempotency](0004-two-layer-idempotency.md)     | Accepted |
 | 0005 | [Error model](0005-error-model.md)                         | Accepted |
 | 0006 | [Real infrastructure in integration tests](0006-real-infrastructure-in-tests.md) | Accepted |
+| 0007 | [Authentication tokens](0007-authentication-tokens.md)     | Accepted |
+| 0008 | [Authorization (RBAC)](0008-authorization-rbac.md)         | Accepted |
+| 0009 | [Unit of work and transaction boundaries](0009-unit-of-work.md) | Accepted |

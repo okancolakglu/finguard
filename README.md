@@ -26,10 +26,14 @@ Redis 7 · Docker Compose · pytest · uv · ruff · mypy --strict
 Requires Docker and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-cp .env.example .env              # then set POSTGRES_PASSWORD
-docker compose up --build -d --wait
+cp .env.example .env              # then set POSTGRES_PASSWORD and JWT_SECRET_KEY
+docker compose up --build -d --wait   # runs migrations, then starts the API
 curl http://127.0.0.1:8000/api/v1/health/ready
 # {"status":"ready","checks":{"database":"up","redis":"up"}}
+
+# Registration always creates a USER. Create the first ADMIN out of band;
+# the password is read from ADMIN_PASSWORD or prompted, never passed as an argument.
+docker compose run --rm api python -m app.cli create-admin --email admin@example.org
 ```
 
 Interactive API docs are at http://127.0.0.1:8000/docs. They are disabled when
@@ -70,6 +74,25 @@ tests/unit           no infrastructure
 tests/integration    real PostgreSQL + Redis
 docs/adr/            architecture decision records
 ```
+
+## API
+
+All endpoints are under `/api/v1`. Authenticate with `Authorization: Bearer <access_token>`.
+
+| Method & path                  | Access              | Purpose                                       |
+|--------------------------------|---------------------|-----------------------------------------------|
+| `POST /auth/register`          | public              | Create a USER (password: 12–128 chars)        |
+| `POST /auth/login`             | public              | Access token (15 min) + refresh token (7 d)   |
+| `POST /auth/refresh`           | refresh token       | Rotate; reusing an old token revokes the login |
+| `POST /auth/logout`            | refresh token       | Revoke all tokens of this login               |
+| `GET /users/me`                | any user            | Current user                                  |
+| `PATCH /users/{id}/role`       | ADMIN               | Change a user's role                          |
+| `POST /accounts`               | any user            | Open an account (one per currency)            |
+| `GET /accounts`                | any user            | List own accounts                             |
+| `GET /accounts/{id}`           | owner, ANALYST, ADMIN | Account details (404 for others)            |
+| `PATCH /accounts/{id}/status`  | ADMIN               | Freeze / unfreeze                             |
+
+Money is always serialized as a string with four decimals, for example `"125.5000"`.
 
 ## Operational endpoints
 
