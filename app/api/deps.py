@@ -18,6 +18,7 @@ from app.models.user import User
 from app.repositories.unit_of_work import UnitOfWork
 from app.services.accounts import AccountService
 from app.services.auth import AuthService
+from app.services.deposit import DepositService
 from app.services.health import HealthService
 from app.services.users import UserService
 
@@ -97,6 +98,10 @@ def get_account_service(uow: UowDep) -> AccountService:
     return AccountService(uow)
 
 
+def get_deposit_service(uow: UowDep, settings: SettingsDep) -> DepositService:
+    return DepositService(uow, settings)
+
+
 def get_health_service(resources: ResourcesDep) -> HealthService:
     return HealthService(
         probes={
@@ -110,4 +115,5 @@ def get_health_service(resources: ResourcesDep) -> HealthService:
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 AccountServiceDep = Annotated[AccountService, Depends(get_account_service)]
+DepositServiceDep = Annotated[DepositService, Depends(get_deposit_service)]
 HealthServiceDep = Annotated[HealthService, Depends(get_health_service)]

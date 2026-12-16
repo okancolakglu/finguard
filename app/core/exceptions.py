@@ -92,6 +92,16 @@ class AccountAlreadyExistsError(ConflictError):
     default_message = "You already have an account in this currency."
 
 
+class AccountNotActiveError(BusinessRuleViolationError):
+    code = "account_not_active"
+    default_message = "The account is not active (frozen or closed)."
+
+
+class AmountLimitExceededError(BusinessRuleViolationError):
+    code = "amount_exceeds_limit"
+    default_message = "The amount exceeds the allowed maximum."
+
+
 # ---------------------------------------------------------------- ledger
 
 

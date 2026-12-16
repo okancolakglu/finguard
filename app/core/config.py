@@ -1,5 +1,6 @@
 """Application settings, loaded and validated from environment variables."""
 
+from decimal import Decimal
 from enum import StrEnum
 from functools import lru_cache
 from typing import Literal, Self
@@ -53,6 +54,9 @@ class Settings(BaseSettings):
     jwt_audience: str = "finguard-api"
     access_token_ttl_minutes: int = Field(default=15, ge=1, le=60)
     refresh_token_ttl_days: int = Field(default=7, ge=1, le=90)
+
+    # Upper bound for a single admin deposit (simulated top-up), in account currency.
+    max_deposit_amount: Decimal = Field(default=Decimal(1_000_000), gt=0, decimal_places=4)
 
     fraud_flag_threshold: int = Field(default=40, ge=0, le=100)
     fraud_reject_threshold: int = Field(default=80, ge=0, le=100)

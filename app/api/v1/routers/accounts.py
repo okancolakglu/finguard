@@ -2,9 +2,9 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from app.api.deps import AccountServiceDep, AdminUser, CurrentUser
+from app.api.deps import AccountServiceDep, CurrentUser
 from app.api.v1.responses import error_responses
-from app.schemas.account import AccountCreateRequest, AccountResponse, AccountStatusUpdateRequest
+from app.schemas.account import AccountCreateRequest, AccountResponse
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
 
@@ -37,18 +37,3 @@ async def get_account(
     account_id: uuid.UUID, user: CurrentUser, service: AccountServiceDep
 ) -> AccountResponse:
     return AccountResponse.model_validate(await service.get_account(user, account_id))
-
-
-@router.patch(
-    "/{account_id}/status",
-    summary="Freeze or unfreeze an account (ADMIN)",
-    responses=error_responses(401, 403, 404, 422),
-)
-async def set_account_status(
-    account_id: uuid.UUID,
-    body: AccountStatusUpdateRequest,
-    admin: AdminUser,
-    service: AccountServiceDep,
-) -> AccountResponse:
-    account = await service.set_status(admin, account_id, body.status)
-    return AccountResponse.model_validate(account)

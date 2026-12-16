@@ -89,7 +89,7 @@ async def test_only_admin_can_freeze_an_account(
     analyst = await signed_in(client, "beth@finguard.io", Role.ANALYST, resources)
     admin = await signed_in(client, "carl@finguard.io", Role.ADMIN, resources)
     account = await _open(client, owner)
-    url = f"{ACCOUNTS}/{account['id']}/status"
+    url = f"/api/v1/admin/accounts/{account['id']}/status"
 
     by_owner = await client.patch(url, json={"status": "FROZEN"}, headers=owner.headers)
     by_analyst = await client.patch(url, json={"status": "FROZEN"}, headers=analyst.headers)

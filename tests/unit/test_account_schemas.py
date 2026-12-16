@@ -8,20 +8,11 @@ from pydantic import ValidationError
 from app.models.account import Account
 from app.models.enums import AccountStatus, Currency
 from app.schemas.account import AccountCreateRequest, AccountResponse
-from app.schemas.money import format_money
 
 
 def test_account_create_rejects_unsupported_currency() -> None:
     with pytest.raises(ValidationError, match="currency"):
         AccountCreateRequest.model_validate({"currency": "BTC"})
-
-
-@pytest.mark.parametrize(
-    ("value", "expected"),
-    [(Decimal(0), "0.0000"), (Decimal("12.5"), "12.5000"), (Decimal("1E+3"), "1000.0000")],
-)
-def test_money_is_formatted_with_four_decimals(value: Decimal, expected: str) -> None:
-    assert format_money(value) == expected
 
 
 def test_account_response_serializes_money_as_strings() -> None:

@@ -3,6 +3,7 @@
 import uuid
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any
 
 from httpx import AsyncClient
 from sqlalchemy import text
@@ -50,6 +51,19 @@ async def login(client: AsyncClient, email: str, password: str = PASSWORD) -> di
     assert response.status_code == 200, response.text
     tokens: dict[str, str] = response.json()
     return tokens
+
+
+async def deposit(
+    client: AsyncClient, admin: LoggedInUser, account_id: uuid.UUID | str, amount: str
+) -> dict[str, Any]:
+    response = await client.post(
+        f"/api/v1/admin/accounts/{account_id}/deposit",
+        json={"amount": amount},
+        headers=admin.headers,
+    )
+    assert response.status_code == 201, response.text
+    body: dict[str, Any] = response.json()
+    return body
 
 
 async def set_role(resources: AppResources, user_id: uuid.UUID, role: Role) -> None:
