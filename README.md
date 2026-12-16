@@ -1,6 +1,6 @@
 # FinGuard
 
-[![CI](https://github.com/OWNER/finguard/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/finguard/actions/workflows/ci.yml)
+[![CI](https://github.com/okancolakglu/finguard/actions/workflows/ci.yml/badge.svg)](https://github.com/okancolakglu/finguard/actions/workflows/ci.yml)
 
 A secure payment-processing and real-time fraud-detection REST API.
 
