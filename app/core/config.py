@@ -47,6 +47,13 @@ class Settings(BaseSettings):
 
     health_check_timeout_seconds: float = Field(default=2.0, gt=0)
 
+    jwt_secret_key: SecretStr = Field(min_length=32)
+    jwt_algorithm: Literal["HS256"] = "HS256"
+    jwt_issuer: str = "finguard"
+    jwt_audience: str = "finguard-api"
+    access_token_ttl_minutes: int = Field(default=15, ge=1, le=60)
+    refresh_token_ttl_days: int = Field(default=7, ge=1, le=90)
+
     fraud_flag_threshold: int = Field(default=40, ge=0, le=100)
     fraud_reject_threshold: int = Field(default=80, ge=0, le=100)
 

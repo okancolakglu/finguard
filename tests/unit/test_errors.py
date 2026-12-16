@@ -11,6 +11,7 @@ from app.core.exceptions import (
     BusinessRuleViolationError,
     ConflictError,
     DomainError,
+    InvalidTokenError,
     NotFoundError,
     PermissionDeniedError,
 )
@@ -29,6 +30,10 @@ def _build_app() -> FastAPI:
     @app.get("/domain")
     async def raise_domain_error() -> None:
         raise InsufficientFundsError("Available balance is too low.")
+
+    @app.get("/unauthenticated")
+    async def raise_auth_error() -> None:
+        raise InvalidTokenError
 
     @app.get("/boom")
     async def raise_unexpected() -> None:
@@ -78,6 +83,14 @@ async def test_domain_error_uses_envelope_with_specific_code(client: AsyncClient
             "request_id": response.headers[REQUEST_ID_HEADER],
         }
     }
+
+
+async def test_authentication_errors_carry_www_authenticate_header(client: AsyncClient) -> None:
+    response = await client.get("/unauthenticated")
+
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+    assert response.json()["error"]["code"] == "invalid_token"
 
 
 async def test_unexpected_error_returns_generic_500_without_details(client: AsyncClient) -> None:

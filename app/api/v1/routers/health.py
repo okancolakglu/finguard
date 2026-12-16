@@ -1,12 +1,9 @@
 """Liveness (process is up) and readiness (dependencies reachable) probes."""
 
-from typing import Annotated
+from fastapi import APIRouter, Response, status
 
-from fastapi import APIRouter, Depends, Response, status
-
-from app.api.deps import get_health_service
+from app.api.deps import HealthServiceDep
 from app.schemas.health import LivenessResponse, ReadinessResponse
-from app.services.health import HealthService
 
 router = APIRouter(prefix="/health", tags=["health"])
 
@@ -21,10 +18,7 @@ async def liveness() -> LivenessResponse:
     summary="Readiness probe",
     responses={status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ReadinessResponse}},
 )
-async def readiness(
-    response: Response,
-    service: Annotated[HealthService, Depends(get_health_service)],
-) -> ReadinessResponse:
+async def readiness(response: Response, service: HealthServiceDep) -> ReadinessResponse:
     report = await service.check_readiness()
     if not report.is_ready:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE

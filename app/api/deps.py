@@ -1,14 +1,27 @@
 """FastAPI dependencies: the only place the HTTP layer reaches into app state."""
 
+from collections.abc import AsyncIterator, Callable
 from functools import partial
 from typing import Annotated
 
 from fastapi import Depends, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.core.config import Settings
+from app.core.exceptions import InvalidTokenError, PermissionDeniedError
 from app.core.resources import AppResources
+from app.core.security import decode_access_token
 from app.db.session import ping_database
 from app.infra.redis import ping_redis
+from app.models.enums import Role
+from app.models.user import User
+from app.repositories.unit_of_work import UnitOfWork
+from app.services.auth import AuthService
 from app.services.health import HealthService
+from app.services.users import UserService
+
+# auto_error=False: a missing header goes through our error envelope, not FastAPI's 403.
+_bearer = HTTPBearer(auto_error=False)
 
 
 def get_resources(request: Request) -> AppResources:
@@ -19,6 +32,66 @@ def get_resources(request: Request) -> AppResources:
 ResourcesDep = Annotated[AppResources, Depends(get_resources)]
 
 
+def get_settings(resources: ResourcesDep) -> Settings:
+    return resources.settings
+
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+async def get_uow(resources: ResourcesDep) -> AsyncIterator[UnitOfWork]:
+    """One session per request. Closing it rolls back anything a service did not commit."""
+    async with resources.session_factory() as session:
+        yield UnitOfWork(session)
+
+
+UowDep = Annotated[UnitOfWork, Depends(get_uow)]
+
+
+# ---------------------------------------------------------------- authentication
+
+
+async def get_current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    uow: UowDep,
+    settings: SettingsDep,
+) -> User:
+    if credentials is None:
+        raise InvalidTokenError("Missing bearer token.")
+    user_id = decode_access_token(credentials.credentials, settings)
+    # Loaded on every request so deactivation and role changes apply immediately.
+    user = await uow.users.get(user_id)
+    if user is None or not user.is_active:
+        raise InvalidTokenError
+    return user
+
+
+CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def require_roles(*allowed: Role) -> Callable[[User], User]:
+    def dependency(user: CurrentUser) -> User:
+        if user.role not in allowed:
+            raise PermissionDeniedError
+        return user
+
+    return dependency
+
+
+AdminUser = Annotated[User, Depends(require_roles(Role.ADMIN))]
+
+
+# ---------------------------------------------------------------- services
+
+
+def get_auth_service(uow: UowDep, settings: SettingsDep) -> AuthService:
+    return AuthService(uow, settings)
+
+
+def get_user_service(uow: UowDep) -> UserService:
+    return UserService(uow)
+
+
 def get_health_service(resources: ResourcesDep) -> HealthService:
     return HealthService(
         probes={
@@ -27,3 +100,8 @@ def get_health_service(resources: ResourcesDep) -> HealthService:
         },
         timeout_seconds=resources.settings.health_check_timeout_seconds,
     )
+
+
+AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+HealthServiceDep = Annotated[HealthService, Depends(get_health_service)]
