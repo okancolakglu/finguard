@@ -24,7 +24,8 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - The compose network has a fixed subnet; the web proxy has a fixed address and
-  `TRUSTED_PROXIES` trusts only that address, so per-IP limits and the login lockout
+  `TRUSTED_PROXIES` trusts only that address (derived from `WEB_PROXY_IP` as a `/32`;
+  the subnet and address are set in `.env`), so per-IP limits and the login lockout
   follow the real client. Run `docker compose down` once before upgrading an existing
   stack (volumes are kept).
 

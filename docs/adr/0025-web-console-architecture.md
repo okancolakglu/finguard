@@ -43,9 +43,9 @@ login lockout meaningful behind a proxy, and treat money as exactly as the backe
 ## Consequences
 - One origin means cookies would also be an option later (see ADR 0026), and the API
   needs no browser-specific configuration.
-- The fixed proxy address pins a small subnet (`172.30.250.0/24`); if it collides with
-  another network, `COMPOSE_SUBNET`, `COMPOSE_IP_RANGE`, `WEB_PROXY_IP` and
-  `TRUSTED_PROXIES` change together. Stacks created before this change must be taken
+- The fixed proxy address pins a small subnet (`172.30.250.0/24` by default); if it
+  collides with another network, `COMPOSE_SUBNET`, `COMPOSE_IP_RANGE` and
+  `WEB_PROXY_IP` move it, and `TRUSTED_PROXIES` follows `WEB_PROXY_IP` as a `/32`. Stacks created before this change must be taken
   down once (`docker compose down`, volumes kept) so the network is recreated.
 - The API has no "list all accounts" or recipient-name endpoints, so the admin console
   looks accounts up by id and recipients are shown by account id.

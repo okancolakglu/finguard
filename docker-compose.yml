@@ -18,7 +18,8 @@ x-app: &app
     REDIS_PORT: "6379"
     # Only the web proxy may set X-Forwarded-For, so rate limits and the login lockout
     # stay per real client behind it. Direct callers of :8000 cannot spoof an address.
-    TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.30.250.10/32}
+    # Defaults to the proxy's own address (WEB_PROXY_IP) as a /32.
+    TRUSTED_PROXIES: ${TRUSTED_PROXIES:-${WEB_PROXY_IP:-172.30.250.10}/32}
 
 x-postgres-healthcheck: &postgres-healthcheck
   test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]

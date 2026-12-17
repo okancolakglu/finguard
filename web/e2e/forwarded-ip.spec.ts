@@ -10,8 +10,11 @@ import { uniqueEmail } from "./support";
 // client cannot choose its address with X-Forwarded-For.
 const NETWORK = process.env.E2E_COMPOSE_NETWORK ?? "finguard_default";
 const IMAGE = process.env.E2E_CLIENT_IMAGE ?? "finguard-api:local";
-const CLIENT_A = process.env.E2E_CLIENT_A_IP ?? "172.30.250.21";
-const CLIENT_B = process.env.E2E_CLIENT_B_IP ?? "172.30.250.22";
+// Clients take fixed addresses next to the proxy's, below the dynamic range of the /24.
+const PROXY_IP = process.env.WEB_PROXY_IP ?? "172.30.250.10";
+const PREFIX = PROXY_IP.slice(0, PROXY_IP.lastIndexOf(".") + 1);
+const CLIENT_A = process.env.E2E_CLIENT_A_IP ?? `${PREFIX}21`;
+const CLIENT_B = process.env.E2E_CLIENT_B_IP ?? `${PREFIX}22`;
 
 // Signs in `attempts` times with a wrong password and prints the status codes as JSON.
 const CLIENT = `

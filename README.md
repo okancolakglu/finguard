@@ -109,6 +109,27 @@ Then explore:
   `ADMIN_PASSWORD`, never passed as an argument):
   `docker compose run --rm api python -m app.cli create-admin --email admin@example.com`
 
+### Troubleshooting
+
+- **"Pool overlaps with other one on this space"** (the address pool overlaps another
+  network): the compose network uses `172.30.250.0/24` so the web proxy can have a fixed
+  address. Pick a free range in `.env`, for example:
+
+  ```bash
+  COMPOSE_SUBNET=172.31.77.0/24
+  COMPOSE_IP_RANGE=172.31.77.128/25   # dynamic addresses for the other containers
+  WEB_PROXY_IP=172.31.77.10           # inside the subnet, outside the dynamic range
+  ```
+
+  Then `docker compose down` and `docker compose up -d --wait`. `TRUSTED_PROXIES` follows
+  `WEB_PROXY_IP` as a `/32`; leave it empty in `.env`. For the browser tests also set
+  `E2E_COMPOSE_NETWORK` if the compose project is not named `finguard`.
+- **"No address associated with hostname"** from `migrate` after an upgrade: the
+  containers are still attached to the old network. Run `docker compose down` once
+  (volumes are kept) and start again.
+- **Port 8000, 8080, 5432 or 6379 already in use**: stop the other service, or change
+  `POSTGRES_PORT` and `REDIS_PORT` in `.env`.
+
 Every `make` target is a thin wrapper; without `make`:
 
 | `make` | Plain command |
@@ -167,9 +188,9 @@ switch that answers the next transfer locally with a chosen error to show its sc
   browser never makes a cross-origin request and `CORS_ALLOWED_ORIGINS` stays empty.
   The static files get a strict Content-Security-Policy; the image has no source maps.
 - **Real client addresses.** nginx replaces `X-Forwarded-For` with the client's
-  address, and `TRUSTED_PROXIES` trusts only nginx's fixed address
-  (`172.30.250.10/32`), so per-IP rate limits and the login lockout still apply per
-  person. A forged header is ignored, also on direct calls to port 8000.
+  address, and `TRUSTED_PROXIES` trusts only nginx's fixed address (`WEB_PROXY_IP`,
+  default `172.30.250.10`, as a `/32`), so per-IP rate limits and the login lockout
+  still apply per person. A forged header is ignored, also on direct calls to port 8000.
 - **Tokens.** The access token stays in memory; the refresh token is kept in
   `sessionStorage` and rotated on every refresh, with one shared refresh for parallel
   requests ([ADR 0026](docs/adr/0026-browser-token-storage.md)).
