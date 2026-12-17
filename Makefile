@@ -3,7 +3,7 @@
 # files can be blocked by Windows Smart App Control; the signed python.exe is not.
 RUN := uv run --frozen python -m
 
-.PHONY: help install lint format typecheck test test-unit test-integration test-services \
+.PHONY: help install lint format typecheck audit test test-unit test-integration test-services \
         check up down logs migrate revision
 
 help: ## Show available targets
@@ -23,6 +23,11 @@ format: ## Auto-format and auto-fix lint issues
 typecheck: ## mypy --strict
 	$(RUN) mypy
 
+audit: ## Dependency vulnerabilities (pip-audit) and static security analysis (bandit)
+	uv export --frozen --all-groups --no-emit-project --quiet -o .audit-requirements.txt
+	$(RUN) pip_audit --strict --disable-pip --require-hashes -r .audit-requirements.txt
+	$(RUN) bandit --quiet --recursive app
+
 test-unit: ## Unit tests only (no infrastructure needed)
 	$(RUN) pytest -m "not integration"
 
@@ -35,7 +40,7 @@ test-integration: test-services ## Integration tests against real Postgres + Red
 test: test-services ## Full test suite with coverage
 	$(RUN) pytest --cov
 
-check: lint typecheck test ## Everything CI runs
+check: lint typecheck audit test ## Everything CI runs (except the Docker smoke test)
 
 up: ## Build and start the stack (waits for health checks)
 	docker compose up --build -d --wait

@@ -26,6 +26,22 @@ jobs:
       - run: uv run --frozen ruff format --check .
       - run: uv run --frozen python -m mypy
 
+  security:
+    name: Security scans
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: pip-audit (all locked dependencies)
+        run: |
+          uv export --frozen --all-groups --no-emit-project --quiet -o audit-requirements.txt
+          uv run --frozen python -m pip_audit --strict --disable-pip --require-hashes -r audit-requirements.txt
+      - name: bandit
+        run: uv run --frozen python -m bandit --quiet --recursive app
+
   test:
     name: Tests (real Postgres + Redis)
     runs-on: ubuntu-latest
@@ -52,11 +68,16 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --frozen
-      - run: uv run --frozen pytest --cov --cov-report=term-missing
+      - run: uv run --frozen pytest --cov --cov-report=term-missing --cov-report=json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.json
+          retention-days: 7
 
   smoke:
     name: Docker Compose smoke test
-    needs: [quality, test]
+    needs: [quality, security, test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,3 +88,38 @@ jobs:
         run: docker compose logs
       - if: always()
         run: docker compose down -v
+
+  coverage-badge:
+    name: Publish coverage badge
+    # Writes a shields.io endpoint file to the `badges` branch; README renders it.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage
+      - name: Build badge JSON
+        run: |
+          python3 - <<'PY'
+          import json
+          percent = json.load(open("coverage.json"))["totals"]["percent_covered"]
+          color = "brightgreen" if percent >= 90 else "green" if percent >= 85 else "orange"
+          badge = {"schemaVersion": 1, "label": "coverage",
+                   "message": f"{percent:.1f}%", "color": color}
+          json.dump(badge, open("coverage-badge.json", "w"))
+          PY
+      - name: Push to the badges branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          mkdir badges && mv coverage-badge.json badges/ && cd badges
+          git init --quiet --initial-branch=badges
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add coverage-badge.json
+          git commit --quiet -m "chore(badges): update coverage"
+          git push --force --quiet "https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git" badges
