@@ -78,6 +78,11 @@ async def main() -> None:
     logger.info("worker_started", jobs=[job.name for job, _ in jobs])
     try:
         await server.serve()  # returns on SIGTERM/SIGINT
+    except asyncio.CancelledError:
+        # A cancelled serve() skips uvicorn's own shutdown: close the listening sockets.
+        for listener in getattr(server, "servers", []):
+            listener.close()
+        raise
     finally:
         for loop in loops:
             loop.cancel()
