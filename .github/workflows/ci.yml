@@ -119,6 +119,10 @@ jobs:
     name: Web end-to-end (compose stack)
     needs: [web]
     runs-on: ubuntu-latest
+    env:
+      # Every compose command uses the overlay; without it, `run` would recreate the API
+      # with the normal per-IP sign-in limits.
+      COMPOSE_FILE: docker-compose.yml:docker-compose.e2e.yml
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -128,7 +132,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: cp .env.example .env
       - name: Start the stack (per-IP sign-in limits raised for the browser tests)
-        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml up --build -d --wait
+        run: docker compose up --build -d --wait
       - name: Seed the demo accounts
         run: docker compose --profile seed run --rm seed
       - name: Install Playwright

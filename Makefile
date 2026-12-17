@@ -77,7 +77,7 @@ web-check: ## Web UI: lint, type check, unit tests and production build
 web-gen-api: ## Regenerate the web UI's API types from the running API's /openapi.json
 	cd web && npm run gen:api
 
-e2e: ## Browser end-to-end tests against the compose stack (after `make up seed`)
+e2e: ## Browser end-to-end tests against the compose stack started with docker-compose.e2e.yml
 	cd web && npx playwright test
 
 explain: ## EXPLAIN (ANALYZE, BUFFERS) of the hot queries against the compose database

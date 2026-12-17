@@ -810,9 +810,12 @@ make check              # what CI runs: lint, mypy --strict, pip-audit, bandit, 
 make web-check   # npm run lint, typecheck, test (Vitest) and build
 # browser tests against the compose stack, with per-IP sign-in limits raised:
 docker compose -f docker-compose.yml -f docker-compose.e2e.yml up --build -d --wait
-make seed
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml --profile seed run --rm seed
 cd web && npx playwright install chromium && npx playwright test
 ```
+
+Pass both files to every compose command while testing: a plain `make seed` would
+recreate the API with the normal limits.
 
 - **Vitest** covers the money helpers, the refresh logic (one shared refresh, one retry
   per `401`, forced sign-out on a reused token), idempotency-key reuse, error mapping
