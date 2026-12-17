@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-17
+
+### Fixed
+
+- The worker closes its metrics listener when its task is cancelled. Before, the
+  socket stayed open until garbage collection, which failed the test suite on Linux
+  with an unraisable `ResourceWarning`. Shutdown on SIGTERM and SIGINT is unchanged.
+- `npm run lint` passes again: the lint exception for the focusable code sample on the
+  landing page now applies to its `tabIndex` attribute.
+
 ## [1.1.0] - 2026-12-17
 
 ### Added
