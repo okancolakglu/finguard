@@ -1,14 +1,27 @@
-from fastapi import APIRouter, Depends, status
+from typing import Annotated
 
-from app.api.deps import AuthServiceDep
+from fastapi import APIRouter, Depends, Request, status
+
+from app.api.client_ip import client_ip
+from app.api.deps import AuthServiceDep, ResourcesDep
 from app.api.rate_limit import limit_per_ip
 from app.api.v1.responses import error_responses
+from app.core.exceptions import InvalidCredentialsError
+from app.infra.login_attempt_store import RedisLoginAttemptStore
 from app.schemas.auth import LoginRequest, RefreshRequest, RegisterRequest, TokenResponse
 from app.schemas.user import UserResponse
 from app.services.auth import IssuedTokens
+from app.services.login_throttle import LoginThrottle
 from app.services.rate_limit import RateLimitPolicy
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def get_login_throttle(resources: ResourcesDep) -> LoginThrottle:
+    return LoginThrottle(RedisLoginAttemptStore(resources.redis), resources.settings)
+
+
+LoginThrottleDep = Annotated[LoginThrottle, Depends(get_login_throttle)]
 
 
 def _token_response(tokens: IssuedTokens) -> TokenResponse:
@@ -34,8 +47,20 @@ async def register(body: RegisterRequest, service: AuthServiceDep) -> UserRespon
     responses=error_responses(401, 422, 429),
     dependencies=[Depends(limit_per_ip(RateLimitPolicy.LOGIN))],
 )
-async def login(body: LoginRequest, service: AuthServiceDep) -> TokenResponse:
-    return _token_response(await service.login(body.email, body.password))
+async def login(
+    body: LoginRequest, request: Request, service: AuthServiceDep, throttle: LoginThrottleDep
+) -> TokenResponse:
+    # Lockout state lives in Redis and is checked and updated outside the service's
+    # database transaction.
+    ip = str(client_ip(request) or "unknown")
+    await throttle.ensure_allowed(body.email, ip)
+    try:
+        tokens = await service.login(body.email, body.password)
+    except InvalidCredentialsError:
+        await throttle.record_failure(body.email, ip)
+        raise
+    await throttle.clear(body.email, ip)
+    return _token_response(tokens)
 
 
 @router.post("/refresh", responses=error_responses(401, 422))

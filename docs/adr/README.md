@@ -25,3 +25,4 @@ New ADRs are appended with the next number; superseded ones are marked, never de
 | 0018 | [Hold and review for suspicious transfers](0018-hold-and-review.md) | Accepted |
 | 0019 | [Four-eyes principle for fraud reviews](0019-four-eyes-review.md) | Accepted |
 | 0020 | [Sliding-window rate limiting before idempotency](0020-rate-limiting.md) | Accepted |
+| 0021 | [HTTP hardening, trusted proxies and login lockout](0021-http-hardening-and-login-lockout.md) | Accepted |

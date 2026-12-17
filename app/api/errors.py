@@ -35,6 +35,7 @@ _DEFAULT_DOMAIN_STATUS: Final = 400
 _CODE_BY_HTTP_STATUS: Final[dict[int, str]] = {
     404: "not_found",
     405: "method_not_allowed",
+    413: "payload_too_large",
 }
 
 

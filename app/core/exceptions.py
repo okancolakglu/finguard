@@ -53,6 +53,12 @@ class TooManyRequestsError(DomainError):
         self.retry_after_seconds = retry_after_seconds
 
 
+class LoginLockedOutError(TooManyRequestsError):
+    # Same for existing and unknown emails: a lockout reveals nothing about accounts.
+    code = "too_many_login_attempts"
+    default_message = "Too many failed login attempts. Retry after the time in Retry-After."
+
+
 class RateLimitExceededError(TooManyRequestsError):
     code = "rate_limit_exceeded"
     default_message = "Too many requests. Retry after the number of seconds in Retry-After."

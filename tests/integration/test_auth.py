@@ -51,6 +51,28 @@ async def test_register_rejects_short_password(client: AsyncClient) -> None:
     assert response.json()["error"]["code"] == "validation_error"
 
 
+async def test_register_rejects_a_common_password_without_echoing_it(
+    client: AsyncClient,
+) -> None:
+    password = "Password1234"
+    response = await client.post(REGISTER, json={"email": "c@finguard.io", "password": password})
+
+    assert response.status_code == 422
+    assert response.json()["error"]["message"] == "body.password: This password is too common."
+    assert password not in response.text
+
+
+async def test_responses_carry_security_headers(client: AsyncClient) -> None:
+    response = await client.post(LOGIN, json={"email": "x@finguard.io", "password": "nope"})
+
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert (
+        response.headers["Content-Security-Policy"] == "default-src 'none'; frame-ancestors 'none'"
+    )
+    assert response.headers["Cache-Control"] == "no-store"
+    assert "Strict-Transport-Security" not in response.headers  # production only
+
+
 async def test_password_is_stored_as_argon2id_hash(
     client: AsyncClient, resources: AppResources
 ) -> None:

@@ -3,9 +3,10 @@
 from decimal import Decimal
 from enum import StrEnum
 from functools import lru_cache
+from ipaddress import IPv4Network, IPv6Network, ip_network
 from typing import Literal, Self
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -32,6 +33,14 @@ class Settings(BaseSettings):
     environment: Environment = Environment.LOCAL
     log_level: LogLevel = "INFO"
     log_json: bool = True
+    # FastAPI debug mode (tracebacks in responses). Refused in production.
+    debug: bool = False
+
+    # Comma-separated exact origins allowed by CORS; empty disables cross-origin access.
+    cors_allowed_origins: str = ""
+    # Comma-separated CIDRs of reverse proxies whose X-Forwarded-For is trusted.
+    trusted_proxies: str = ""
+    max_request_body_bytes: int = Field(default=65_536, ge=1_024)
 
     postgres_host: str = "127.0.0.1"
     postgres_port: int = Field(default=5432, ge=1, le=65535)
@@ -78,6 +87,11 @@ class Settings(BaseSettings):
     rate_limit_login_limit: int = Field(default=10, ge=1)
     rate_limit_login_window_seconds: int = Field(default=60, ge=1)
 
+    # Failed-login lockout per (email, client IP); the window starts at the first failure.
+    login_lockout_enabled: bool = True
+    login_lockout_threshold: int = Field(default=5, ge=1)
+    login_lockout_window_seconds: int = Field(default=900, ge=1)
+
     fraud_flag_threshold: int = Field(default=40, ge=0, le=100)
     fraud_reject_threshold: int = Field(default=80, ge=0, le=100)
 
@@ -104,6 +118,24 @@ class Settings(BaseSettings):
     fraud_new_recipient_threshold: Decimal = Field(default=Decimal(5000), gt=0)
     fraud_new_recipient_weight: int = Field(default=40, ge=0, le=100)
 
+    @field_validator("cors_allowed_origins")
+    @classmethod
+    def _explicit_origins_only(cls, value: str) -> str:
+        if any(
+            origin == "*" or not origin.startswith(("http://", "https://"))
+            for origin in _split(value)
+        ):
+            msg = "CORS_ALLOWED_ORIGINS must list explicit http(s) origins, never '*'"
+            raise ValueError(msg)
+        return value
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def _valid_networks(cls, value: str) -> str:
+        for network in _split(value):
+            ip_network(network, strict=False)  # raises ValueError if malformed
+        return value
+
     @model_validator(mode="after")
     def _check_fraud_thresholds(self) -> Self:
         if self.fraud_flag_threshold >= self.fraud_reject_threshold:
@@ -124,8 +156,20 @@ class Settings(BaseSettings):
         )
 
     @property
+    def cors_origins(self) -> list[str]:
+        return _split(self.cors_allowed_origins)
+
+    @property
+    def trusted_proxy_networks(self) -> list[IPv4Network | IPv6Network]:
+        return [ip_network(network, strict=False) for network in _split(self.trusted_proxies)]
+
+    @property
     def is_production(self) -> bool:
         return self.environment is Environment.PRODUCTION
+
+
+def _split(value: str) -> list[str]:
+    return [item.strip() for item in value.split(",") if item.strip()]
 
 
 @lru_cache

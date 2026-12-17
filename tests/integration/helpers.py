@@ -19,7 +19,7 @@ from app.repositories.unit_of_work import UnitOfWork
 from app.services.ledger import post_double_entry
 from app.services.ledger_integrity import Discrepancy, LedgerIntegrityService
 
-PASSWORD = "correct horse battery staple"
+PASSWORD = "violet tram signal orchard"
 
 
 @dataclass(frozen=True, slots=True)

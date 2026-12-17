@@ -1,11 +1,9 @@
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, ValidationInfo, field_validator
+from pydantic_core import PydanticCustomError
 
-# NIST SP 800-63B: favour length over composition rules. The upper bound caps the
-# hashing work an attacker can force per request.
-PASSWORD_MIN_LENGTH = 12
-PASSWORD_MAX_LENGTH = 128
+from app.core.password_policy import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, password_problem
 
 NormalizedEmail = Annotated[EmailStr, AfterValidator(str.lower)]
 Password = Annotated[str, Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)]
@@ -14,6 +12,14 @@ Password = Annotated[str, Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSW
 class RegisterRequest(BaseModel):
     email: NormalizedEmail
     password: Password
+
+    @field_validator("password")
+    @classmethod
+    def _password_policy(cls, password: str, info: ValidationInfo) -> str:
+        problem = password_problem(password, str(info.data.get("email", "")))
+        if problem is not None:
+            raise PydanticCustomError("password_policy", problem)
+        return password
 
 
 class LoginRequest(BaseModel):
