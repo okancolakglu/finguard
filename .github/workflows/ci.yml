@@ -84,6 +84,8 @@ jobs:
       - run: cp .env.example .env
       - run: docker compose up --build -d --wait
       - run: curl --fail --silent --show-error http://127.0.0.1:8000/api/v1/health/ready
+      - name: End-to-end demo (transfers, fraud review, rate limit, reconciliation)
+        run: sh scripts/demo.sh
       - if: failure()
         run: docker compose logs
       - if: always()

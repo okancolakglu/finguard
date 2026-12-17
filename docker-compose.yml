@@ -84,6 +84,21 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # `make demo`: a scripted walkthrough of the main flows (scripts/demo.py).
+  demo:
+    image: finguard-api:local
+    profiles: ["demo"]
+    command: ["python", "-m", "scripts.demo"]
+    environment:
+      DEMO_API_URL: http://api:8000
+      DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-}
+    volumes:
+      - ./scripts:/srv/scripts:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   pgdata:
   redisdata:

@@ -4,7 +4,7 @@
 RUN := uv run --frozen python -m
 
 .PHONY: help install lint format typecheck audit test test-unit test-integration test-services \
-        check up down logs migrate revision loadtest explain
+        check up down logs migrate revision loadtest demo explain
 
 help: ## Show available targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -57,6 +57,9 @@ migrate: ## Apply migrations
 
 loadtest: ## k6 load test against the compose stack (relaxed limits; results in loadtest/results)
 	sh loadtest/run.sh
+
+demo: ## Scripted walkthrough: transfers, replay, fraud review, rate limit, reconciliation
+	sh scripts/demo.sh
 
 explain: ## EXPLAIN (ANALYZE, BUFFERS) of the hot queries against the compose database
 	docker compose run --rm --no-deps -v "$(CURDIR)/scripts:/srv/scripts:ro" api \

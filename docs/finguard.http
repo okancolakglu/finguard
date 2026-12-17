@@ -1,0 +1,160 @@
+# FinGuard request collection for the VS Code REST Client extension
+# (https://marketplace.visualstudio.com/items?itemName=humao.rest-client).
+#
+# Run the requests from top to bottom: later requests use values from earlier
+# responses (`# @name` + `{{name.response.body.field}}`).
+#
+# Admin requests need an ADMIN user. Create one and put its credentials below:
+#   docker compose run --rm api python -m app.cli create-admin --email admin@example.com
+# The CLI prompts for the password (or reads ADMIN_PASSWORD).
+
+@baseUrl = http://localhost:8000/api/v1
+@aliceEmail = alice@example.com
+@bobEmail = bob@example.com
+@password = violet tram signal orchard
+@adminEmail = admin@example.com
+@adminPassword = change-me
+
+### Health: readiness of Postgres, Redis and the schema
+GET {{baseUrl}}/health/ready
+
+### Register Alice
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{"email": "{{aliceEmail}}", "password": "{{password}}"}
+
+### Register Bob
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{"email": "{{bobEmail}}", "password": "{{password}}"}
+
+### Log in as Alice
+# @name alice
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{"email": "{{aliceEmail}}", "password": "{{password}}"}
+
+### Log in as Bob
+# @name bob
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{"email": "{{bobEmail}}", "password": "{{password}}"}
+
+### Log in as the admin
+# @name admin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{"email": "{{adminEmail}}", "password": "{{adminPassword}}"}
+
+### Rotate Alice's refresh token (the old one stops working; reusing it revokes the family)
+# @name aliceRefresh
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{"refresh_token": "{{alice.response.body.refresh_token}}"}
+
+### Who am I
+GET {{baseUrl}}/users/me
+Authorization: Bearer {{alice.response.body.access_token}}
+
+### Alice opens a EUR account
+# @name aliceAccount
+POST {{baseUrl}}/accounts
+Authorization: Bearer {{alice.response.body.access_token}}
+Content-Type: application/json
+
+{"currency": "EUR"}
+
+### Bob opens a EUR account
+# @name bobAccount
+POST {{baseUrl}}/accounts
+Authorization: Bearer {{bob.response.body.access_token}}
+Content-Type: application/json
+
+{"currency": "EUR"}
+
+### Admin deposits 20,000.00 into Alice's account (from the treasury)
+POST {{baseUrl}}/admin/accounts/{{aliceAccount.response.body.id}}/deposit
+Authorization: Bearer {{admin.response.body.access_token}}
+Content-Type: application/json
+
+{"amount": "20000.00", "reference": "Opening balance"}
+
+### Large first payment to Bob: score 40 (new recipient above 5,000) -> FLAGGED, funds held
+# @name flagged
+POST {{baseUrl}}/transfers
+Authorization: Bearer {{alice.response.body.access_token}}
+Content-Type: application/json
+Idempotency-Key: rest-client-transfer-0002
+
+{
+  "source_account_id": "{{aliceAccount.response.body.id}}",
+  "destination_account_id": "{{bobAccount.response.body.id}}",
+  "amount": "6000.00"
+}
+
+### Transfer Alice -> Bob. Send it twice: the second answer is a replay
+# (same body and status, header Idempotent-Replayed: true). Change the amount
+# with the same key and the answer is 422 idempotency_key_reused.
+POST {{baseUrl}}/transfers
+Authorization: Bearer {{alice.response.body.access_token}}
+Content-Type: application/json
+Idempotency-Key: rest-client-transfer-0001
+X-Client-Location: TR
+X-Device-Id: laptop-1
+
+{
+  "source_account_id": "{{aliceAccount.response.body.id}}",
+  "destination_account_id": "{{bobAccount.response.body.id}}",
+  "amount": "150.00",
+  "description": "Dinner"
+}
+
+### Alice's account: held_amount shows the hold of the FLAGGED transfer
+GET {{baseUrl}}/accounts/{{aliceAccount.response.body.id}}
+Authorization: Bearer {{alice.response.body.access_token}}
+
+### Alice's transfers, newest first
+GET {{baseUrl}}/transfers?limit=20
+Authorization: Bearer {{alice.response.body.access_token}}
+
+### Alice's ledger, newest first
+GET {{baseUrl}}/accounts/{{aliceAccount.response.body.id}}/ledger?limit=50
+Authorization: Bearer {{alice.response.body.access_token}}
+
+### Open fraud alerts (ANALYST or ADMIN)
+GET {{baseUrl}}/fraud/alerts?review_status=OPEN&limit=20
+Authorization: Bearer {{admin.response.body.access_token}}
+
+### Approve the FLAGGED transfer: the held funds move (use .../reject to release them)
+POST {{baseUrl}}/fraud/transactions/{{flagged.response.body.id}}/approve
+Authorization: Bearer {{admin.response.body.access_token}}
+Content-Type: application/json
+
+{"note": "Customer confirmed the payment by phone."}
+
+### Fraud statistics
+GET {{baseUrl}}/fraud/stats
+Authorization: Bearer {{admin.response.body.access_token}}
+
+### Reconcile every balance against the ledger
+GET {{baseUrl}}/admin/ledger/verify
+Authorization: Bearer {{admin.response.body.access_token}}
+
+### Freeze Bob's account
+PATCH {{baseUrl}}/admin/accounts/{{bobAccount.response.body.id}}/status
+Authorization: Bearer {{admin.response.body.access_token}}
+Content-Type: application/json
+
+{"status": "FROZEN"}
+
+### Log out Alice (revokes her refresh-token family)
+POST {{baseUrl}}/auth/logout
+Content-Type: application/json
+
+{"refresh_token": "{{aliceRefresh.response.body.refresh_token}}"}
