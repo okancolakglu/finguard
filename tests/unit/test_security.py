@@ -77,7 +77,10 @@ def test_expired_access_token_is_rejected(settings: Settings) -> None:
 
 
 def test_token_signed_with_another_key_is_rejected(settings: Settings) -> None:
-    forged = _encode(_valid_claims(settings), key="attacker-key-0123456789abcdefghijkl")
+    forged = _encode(
+        _valid_claims(settings),
+        key="attacker-key-0123456789abcdefghijkl",  # gitleaks:allow
+    )
 
     with pytest.raises(InvalidTokenError):
         decode_access_token(forged, settings)
