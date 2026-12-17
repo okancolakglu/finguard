@@ -9,10 +9,11 @@
 A payment-processing REST API with real-time fraud detection: idempotent transfers on a
 double-entry ledger, a rule-based fraud engine with held funds and analyst review, and
 the operational pieces a payment service needs (rate limiting, metrics, timeouts,
-background jobs).
+background jobs), plus a web console for customers, fraud analysts and admins.
 
 **Stack:** Python 3.12 · FastAPI (async) · PostgreSQL 16 (SQLAlchemy 2.0 + asyncpg,
-Alembic) · Redis 7 · Docker Compose · pytest · uv · ruff · mypy --strict · k6
+Alembic) · Redis 7 · Docker Compose · pytest · uv · ruff · mypy --strict · k6 ·
+web: React 18 + TypeScript · Vite · TanStack Query · Tailwind · Vitest · Playwright
 
 ## Features
 
@@ -48,6 +49,10 @@ Alembic) · Redis 7 · Docker Compose · pytest · uv · ruff · mypy --strict �
   (readiness also checks that the schema is at the latest migration).
 - **Background worker.** Hold expiry and periodic reconciliation run in a separate
   process. PostgreSQL advisory locks keep replicas from running the same job twice.
+- **Web console.** A React and TypeScript single-page app served by nginx on the same
+  origin as the API: transfers with visible idempotency keys and safe retries, the
+  fraud queue with every rule's result, and an admin console with deposits, freezes,
+  role changes, ledger verification and health. See [Web UI](#web-ui).
 - **Tested against real infrastructure.** Integration tests run against PostgreSQL and
   Redis, including concurrency tests with dozens of simultaneous requests, Redis
   outages and a regression test that fails if Redis is called while rows are locked.
@@ -59,9 +64,26 @@ also works, see the table below).
 
 ```bash
 cp .env.example .env                  # local defaults; change the secrets for anything shared
-docker compose up --build -d --wait   # Postgres, Redis, migrations, API and worker
+docker compose up --build -d --wait   # Postgres, Redis, migrations, API, worker and web UI
+make seed                             # demo accounts and transfers for the web UI
 make demo                             # scripted walkthrough of the main flows
 ```
+
+The same in PowerShell (no `make` needed):
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build -d --wait
+docker compose --profile seed run --rm seed
+powershell -ExecutionPolicy Bypass -File scripts/demo.ps1
+```
+
+Then open the web UI at **http://127.0.0.1:8080** and sign in with one of the
+[demo accounts](#demo-accounts).
+
+> Upgrading a stack started before the web UI existed: run `docker compose down` once
+> (volumes, and so your data, are kept) before `up`. The compose network now has a fixed
+> subnet, and containers attached to the old network would not find each other.
 
 `make demo` (equivalent: `sh scripts/demo.sh`, or `scripts/demo.ps1` on Windows without
 `sh`) creates a throwaway admin and runs [`scripts/demo.py`](scripts/demo.py) in a
@@ -92,6 +114,7 @@ Every `make` target is a thin wrapper; without `make`:
 | `make` | Plain command |
 |--------|---------------|
 | `make up` | `docker compose up --build -d --wait` |
+| `make seed` | `docker compose --profile seed run --rm seed` |
 | `make migrate` | `docker compose run --rm migrate` (also runs on every `up`) |
 | `make demo` | `sh scripts/demo.sh` |
 | `make demo` (Windows without `sh`) | `powershell -ExecutionPolicy Bypass -File scripts/demo.ps1` |
@@ -99,6 +122,69 @@ Every `make` target is a thin wrapper; without `make`:
 | `make down` | `docker compose down` |
 | `make loadtest` | `sh loadtest/run.sh` |
 | `make explain` | `docker compose run --rm --no-deps -v "$PWD/scripts:/srv/scripts:ro" api python -m scripts.explain_queries` |
+
+## Web UI
+
+A browser console at **http://127.0.0.1:8080** (published on the loopback interface
+only), started by `docker compose up` as the `web` service.
+
+| Role | Screens |
+|------|---------|
+| USER | Dashboard with balances and held funds, account ledger, transfer list with filters, a three-step transfer with its `Idempotency-Key` and a retry that reuses it |
+| ANALYST | Fraud queue (status, rule and date filters), alert detail with every rule's result, including misses and rule errors, approve or reject with a required note, fraud statistics |
+| ADMIN | Admin console: ledger integrity check, health, deposits, account freeze and unfreeze, role changes; plus the analyst screens |
+
+Customers never see fraud scores or rule names; a held transfer is "Under review".
+Errors show their message, HTTP status, code and `request_id` (with a Copy button);
+`429` and `503` count down `Retry-After` and offer a retry with the same key. Both
+themes meet WCAG 2.1 AA (checked with axe in the end-to-end tests), everything works
+with the keyboard, and motion respects reduced-motion settings. Screenshots will follow.
+
+### Demo accounts
+
+`make seed` creates these accounts. **They are local-only demo credentials:** the
+password below is documented on purpose and is not a secret. Never seed a shared or
+production environment. Re-running the seed skips what already exists.
+
+| Email | Role | What is there |
+|-------|------|---------------|
+| `ada@demo.example` | USER | EUR and USD accounts, completed transfers, a 6,000 EUR transfer under review |
+| `bob@demo.example` | USER | EUR account, completed transfers, a rejected 5,500 EUR transfer |
+| `carol@demo.example` | USER | EUR account |
+| `analyst@demo.example` | ANALYST | The open alert for Ada's transfer, a rejected alert, statistics |
+| `admin@demo.example` | ADMIN | Admin console |
+
+Password for all five: `demo copper kite 2026`. The admin is created with the
+`create-admin` CLI, the password passed in an environment variable. The demo build of
+the UI also has a dashed **Demo tools** panel: one-click sign-in as these accounts, a
+client location to send with transfers (to trigger the multiple-locations rule), and a
+switch that answers the next transfer locally with a chosen error to show its screen
+(marked as simulated; nothing is sent). Build without it with `WEB_DEMO_TOOLS=false`.
+
+### How it talks to the API
+
+- **Same origin.** nginx serves the built app and proxies `/api/` to the API, so the
+  browser never makes a cross-origin request and `CORS_ALLOWED_ORIGINS` stays empty.
+  The static files get a strict Content-Security-Policy; the image has no source maps.
+- **Real client addresses.** nginx replaces `X-Forwarded-For` with the client's
+  address, and `TRUSTED_PROXIES` trusts only nginx's fixed address
+  (`172.30.250.10/32`), so per-IP rate limits and the login lockout still apply per
+  person. A forged header is ignored, also on direct calls to port 8000.
+- **Tokens.** The access token stays in memory; the refresh token is kept in
+  `sessionStorage` and rotated on every refresh, with one shared refresh for parallel
+  requests ([ADR 0026](docs/adr/0026-browser-token-storage.md)).
+- **Money and retries.** Amounts stay decimal strings end to end. Every submission gets
+  a new `Idempotency-Key`; "Retry" sends the same request with the same key.
+- **Types.** `web/src/api/schema.d.ts` is generated from `/openapi.json`
+  (`npm run gen:api` in `web/`); CI fails if it no longer matches the API.
+
+To work on the UI with hot reload (Node.js 22 or newer), keep the stack running and:
+
+```bash
+cd web
+npm ci
+npm run dev        # http://127.0.0.1:5173, proxies /api to the API on :8000
+```
 
 ## Try it by hand
 
@@ -291,7 +377,9 @@ Remove-Item Env:ADMIN_PASSWORD
 
 ```mermaid
 flowchart LR
-    C[Client] --> MW
+    B[Browser] --> N[web: nginx<br/>static app, /api proxy]
+    N --> MW
+    C[API client] --> MW
     subgraph API[API process]
         MW[Middleware<br/>request id, metrics, trusted proxy,<br/>security headers, body limit, CORS] --> D[Dependencies<br/>auth, RBAC, rate limit]
         D --> R[Routers]
@@ -324,8 +412,9 @@ app/
   db/ infra/         engine and session, Redis stores and Lua scripts
   worker/            background jobs, advisory locks, job runner
 alembic/             migrations
-scripts/             demo and query-plan scripts
+scripts/             demo, demo-data seed and query-plan scripts
 loadtest/            k6 scenarios
+web/                 React + TypeScript console (src/api, src/design, src/features, e2e/)
 tests/unit           no infrastructure
 tests/integration    real PostgreSQL + Redis
 docs/                ADRs, performance report, request collection
@@ -694,6 +783,25 @@ make check              # what CI runs: lint, mypy --strict, pip-audit, bandit, 
 - **Guard tests** fail if Redis is called while account rows are locked, if a list
   endpoint runs more SQL statements for more items (N+1), or if logs contain a secret.
 
+**Web UI** (in `web/`, Node.js 22 or newer):
+
+```bash
+make web-check   # npm run lint, typecheck, test (Vitest) and build
+# browser tests against the compose stack, with per-IP sign-in limits raised:
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml up --build -d --wait
+make seed
+cd web && npx playwright install chromium && npx playwright test
+```
+
+- **Vitest** covers the money helpers, the refresh logic (one shared refresh, one retry
+  per `401`, forced sign-out on a reused token), idempotency-key reuse, error mapping
+  and role routing.
+- **Playwright** drives the real stack: register, sign in, open an account, admin
+  deposit, a completed transfer and its replay, a FLAGGED transfer approved by an
+  analyst and visible in the ledger; the four-eyes lock; the rate-limit countdown; a
+  phone viewport; axe accessibility checks in both themes; and two clients with
+  different addresses behind the proxy being locked out independently.
+
 `make test-integration` uses `docker-compose.test.yml` and `.env.test`, which raise the
 rate limits and the database timeouts on purpose: the concurrency tests queue hundreds
 of requests at once.
@@ -775,6 +883,8 @@ Each significant decision has a short Architecture Decision Record in
 | [0022](docs/adr/0022-metrics-endpoint-protection.md) | Prometheus metrics behind a static bearer token |
 | [0023](docs/adr/0023-database-timeouts-and-readiness.md) | Database timeouts answer 503; readiness checks the schema |
 | [0024](docs/adr/0024-background-worker.md) | Background jobs in a separate worker with advisory locks |
+| [0025](docs/adr/0025-web-console-architecture.md) | Web console: a same-origin SPA behind the trusted proxy |
+| [0026](docs/adr/0026-browser-token-storage.md) | Browser token storage: access token in memory, refresh token in sessionStorage |
 
 ## Limitations and future work
 
@@ -814,6 +924,12 @@ Each significant decision has a short Architecture Decision Record in
   top-ups from the per-currency treasury account; there are no payouts and no bank or
   card integration. Connecting rails would mean settlement files or PSP callbacks
   reconciled against the ledger.
+- **Refresh token readable by scripts.** The web console keeps the refresh token in
+  `sessionStorage`, so an XSS flaw could read it; the CSP and token rotation limit the
+  damage. An `HttpOnly` cookie for the refresh endpoint needs API changes (ADR 0026).
+- **Web console gaps.** The API has no endpoint that lists all accounts or names a
+  recipient, so the admin console looks accounts up by id and transfers address
+  recipients by account id.
 - **No notifications or webhooks.** Clients learn about FLAGGED, approved, rejected or
   expired transfers only by polling `GET /transfers/{id}`. Signed webhooks fed from the
   outbox mentioned above would push these state changes.

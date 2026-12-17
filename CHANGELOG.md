@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Web console (`web/`): React 18, TypeScript, Vite, TanStack Query and Tailwind, served
+  by nginx on 127.0.0.1:8080 with the API proxied on the same origin. Customer
+  dashboard, ledger, transfers with visible idempotency keys and safe retries; fraud
+  queue, alert detail with every rule's result, review with a required note and fraud
+  statistics; admin console with ledger verification, health, deposits, freezes and
+  role changes. Light and dark themes, WCAG 2.1 AA, keyboard and screen-reader support.
+- API types generated from `/openapi.json`, checked against the running API in CI.
+- `make seed` (`scripts/seed_demo.py`): local-only demo accounts, deposits, completed
+  transfers, an open fraud alert and a rejected transfer; safe to re-run.
+- Vitest unit tests and Playwright end-to-end tests (including accessibility checks and
+  per-client lockout behind the proxy); new `web` and `e2e` CI jobs.
+- ADRs 0025 (web console architecture) and 0026 (browser token storage).
+
+### Changed
+
+- The compose network has a fixed subnet; the web proxy has a fixed address and
+  `TRUSTED_PROXIES` trusts only that address, so per-IP limits and the login lockout
+  follow the real client. Run `docker compose down` once before upgrading an existing
+  stack (volumes are kept).
+
 ## [1.0.0] - 2026-12-17
 
 ### Added

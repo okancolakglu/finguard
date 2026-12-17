@@ -29,3 +29,5 @@ New ADRs are appended with the next number; superseded ones are marked, never de
 | 0022 | [Prometheus metrics behind a static bearer token](0022-metrics-endpoint-protection.md) | Accepted |
 | 0023 | [Database timeouts answer 503; readiness checks the schema version](0023-database-timeouts-and-readiness.md) | Accepted |
 | 0024 | [Background jobs in a separate worker with advisory locks](0024-background-worker.md) | Accepted |
+| 0025 | [Web console: a same-origin SPA behind the trusted proxy](0025-web-console-architecture.md) | Accepted |
+| 0026 | [Browser token storage: access token in memory, refresh token in sessionStorage](0026-browser-token-storage.md) | Accepted |
