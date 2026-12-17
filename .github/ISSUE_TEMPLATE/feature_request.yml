@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest a new capability or a change to existing behaviour.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you are trying to do and why the current API does not cover it.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Endpoints, fields, rules or settings you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: impact
+    attributes:
+      label: Areas affected
+      options:
+        - label: Money movement or the ledger
+        - label: Fraud scoring or analyst review
+        - label: Authentication or authorization
+        - label: Database schema (needs a migration)
+        - label: Public API contract

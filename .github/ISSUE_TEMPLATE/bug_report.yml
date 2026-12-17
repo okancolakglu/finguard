@@ -1,0 +1,56 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. Do not include secrets, tokens,
+        passwords or personal data. Security issues go through the security policy, not here.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Requests (method, path, body), commands or a failing test. Redact credentials.
+      placeholder: |
+        1. docker compose up --build -d --wait
+        2. POST /api/v1/transfers with ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: response
+    attributes:
+      label: Response or logs
+      description: Status code, the error envelope (code and request_id) and relevant log lines.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: v1.0.0 or a commit hash
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: How do you run it
+      options:
+        - Docker Compose (docker-compose.yml)
+        - Local uv environment
+        - Other (describe above)
+    validations:
+      required: true
+  - type: checkboxes
+    id: money
+    attributes:
+      label: Money and ledger impact
+      options:
+        - label: Balances, held amounts or the ledger are wrong (`GET /admin/ledger/verify` reports discrepancies)
