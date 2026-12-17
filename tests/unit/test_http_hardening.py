@@ -6,10 +6,12 @@ from ipaddress import ip_network
 import pytest
 from fastapi import FastAPI, Request
 from httpx import ASGITransport, AsyncClient
+from starlette.routing import Route
 
 from app.api.errors import register_exception_handlers
 from app.main import create_app
 from app.middleware.body_limit import BodySizeLimitMiddleware
+from app.middleware.metrics import route_template
 from app.middleware.request_context import RequestContextMiddleware
 from app.middleware.security_headers import HSTS, SecurityHeadersMiddleware
 from app.middleware.trusted_proxy import TrustedProxyMiddleware, resolve_client
@@ -166,3 +168,25 @@ async def test_cors_allows_only_configured_origins() -> None:
     assert "access-control-allow-credentials" not in allowed.headers
     assert denied.status_code == 400
     assert "Access-Control-Allow-Origin" not in denied.headers
+
+
+# ---------------------------------------------------------------- metric route labels
+
+
+@pytest.mark.parametrize(
+    ("path", "template", "expected"),
+    [
+        ("/api/v1/transfers/123", "/transfers/{transfer_id}", "/api/v1/transfers/{transfer_id}"),
+        ("/api/v1/transfers/ABC/", "/transfers/{transfer_id}", "/api/v1/transfers/{transfer_id}"),
+        ("/api/v1/transfers", "/transfers", "/api/v1/transfers"),
+        ("/metrics", "/metrics", "/metrics"),
+        ("/api/v1/x", None, "unmatched"),
+    ],
+)
+def test_route_labels_use_the_template(path: str, template: str | None, expected: str) -> None:
+    async def endpoint() -> None:  # pragma: no cover - never called
+        return None
+
+    scope = {"path": path, "route": Route(template, endpoint) if template else None}
+
+    assert route_template(scope) == expected

@@ -29,6 +29,8 @@ def production_problems(settings: Settings) -> list[str]:
         problems.append("JWT_SECRET_KEY is a placeholder or has too little entropy")
     if settings.postgres_password.get_secret_value().lower() in _PLACEHOLDERS:
         problems.append("POSTGRES_PASSWORD is a placeholder")
+    if settings.metrics_token is not None and _weak(settings.metrics_token.get_secret_value()):
+        problems.append("METRICS_TOKEN is a placeholder or has too little entropy")
     if settings.debug:
         problems.append("DEBUG must be false")
     if settings.log_level == "DEBUG":

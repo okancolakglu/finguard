@@ -63,4 +63,5 @@ class RequestContextMiddleware:
                 status_code=status_code,
                 duration_ms=round((time.perf_counter() - started) * 1000, 2),
             )
-            structlog.contextvars.unbind_contextvars("request_id")
+            # Also drops user_id / transaction_id bound further down the request.
+            structlog.contextvars.clear_contextvars()

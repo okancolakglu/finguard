@@ -10,6 +10,7 @@ from typing import Any, Final
 
 import structlog
 
+from app.core import metrics
 from app.core.clock import Clock
 from app.core.config import Settings
 from app.core.exceptions import (
@@ -145,6 +146,7 @@ class TransferService:
         request_hash = command.fingerprint()
         lease = await self._guard.begin(actor_id, command.idempotency_key, request_hash)
         if isinstance(lease, StoredResponse):
+            metrics.IDEMPOTENT_REPLAYS.inc()
             return TransferOutcome(lease, replayed=True)
         try:
             outcome = await self._execute_once(actor_id, actor_role, command, request_hash)
@@ -155,6 +157,8 @@ class TransferService:
             await self._guard.abandon(lease)
             raise
         await self._guard.complete(lease, outcome.response)
+        if outcome.replayed:
+            metrics.IDEMPOTENT_REPLAYS.inc()
         return outcome
 
     async def _execute_once(
@@ -227,9 +231,10 @@ class TransferService:
         await self._record_alerts(transaction, decision)
         await self._uow.commit()
 
+        structlog.contextvars.bind_contextvars(transaction_id=str(transaction.id))
+        _count_new_transfer(transaction, decision)
         logger.info(
             "transfer_processed",
-            transaction_id=str(transaction.id),
             status=transaction.status,
             fraud_score=decision.score,
             rules=[result.code for result in decision.triggered],
@@ -377,3 +382,10 @@ class TransferService:
         items, has_more = rows[:limit], len(rows) > limit
         last = items[-1] if has_more else None
         return TransferPage(items, (last.created_at, last.id) if last else None)
+
+
+def _count_new_transfer(transaction: Transaction, decision: FraudDecision) -> None:
+    metrics.TRANSFERS.labels(status=transaction.status).inc()
+    metrics.FRAUD_DECISIONS.labels(decision=decision.decision).inc()
+    for result in decision.triggered:
+        metrics.FRAUD_RULE_HITS.labels(rule=result.code).inc()

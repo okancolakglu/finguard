@@ -6,6 +6,7 @@ from typing import Protocol
 import structlog
 from redis.exceptions import RedisError
 
+from app.core import metrics
 from app.core.config import Settings
 from app.core.exceptions import LoginLockedOutError
 
@@ -46,9 +47,11 @@ class LoginThrottle:
         try:
             count, ttl = await self._store.failures(key)
         except RedisError:
+            metrics.REDIS_FAIL_OPEN.labels(component="login_throttle").inc()
             logger.warning("login_throttle_unavailable")
             return
         if count >= self._settings.login_lockout_threshold:
+            metrics.LOGIN_LOCKOUTS.inc()
             logger.info("login_locked_out", attempt_key=key[-12:])
             raise LoginLockedOutError(retry_after_seconds=max(ttl, 1))
 
@@ -60,6 +63,7 @@ class LoginThrottle:
                 attempt_key(email, ip), self._settings.login_lockout_window_seconds
             )
         except RedisError:
+            metrics.REDIS_FAIL_OPEN.labels(component="login_throttle").inc()
             logger.warning("login_throttle_unavailable")
 
     async def clear(self, email: str, ip: str) -> None:
@@ -68,4 +72,5 @@ class LoginThrottle:
         try:
             await self._store.clear(attempt_key(email, ip))
         except RedisError:
+            metrics.REDIS_FAIL_OPEN.labels(component="login_throttle").inc()
             logger.warning("login_throttle_unavailable")

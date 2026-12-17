@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api import metrics
 from app.api.errors import register_exception_handlers
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
@@ -13,6 +14,7 @@ from app.core.logging import configure_logging
 from app.core.resources import AppResources
 from app.core.startup_checks import ensure_safe_to_start
 from app.middleware.body_limit import BodySizeLimitMiddleware
+from app.middleware.metrics import MetricsMiddleware
 from app.middleware.rate_limit_headers import RateLimitHeadersMiddleware
 from app.middleware.request_context import RequestContextMiddleware
 from app.middleware.security_headers import SecurityHeadersMiddleware
@@ -68,6 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_exception_handlers(app)
     _add_middleware(app, settings)
     app.include_router(api_router)
+    app.include_router(metrics.router)
     return app
 
 
@@ -86,4 +89,5 @@ def _add_middleware(app: FastAPI, settings: Settings) -> None:
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes)
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.is_production)
     app.add_middleware(TrustedProxyMiddleware, trusted=settings.trusted_proxy_networks)
+    app.add_middleware(MetricsMiddleware)
     app.add_middleware(RequestContextMiddleware)

@@ -9,6 +9,7 @@ from typing import Final
 
 import structlog
 
+from app.core import metrics
 from app.core.clock import Clock
 from app.core.exceptions import (
     FourEyesViolationError,
@@ -80,6 +81,7 @@ class FraudReviewService:
         note: str,
     ) -> ReviewResult:
         reviewer_id = reviewer.id
+        structlog.contextvars.bind_contextvars(transaction_id=str(transaction_id))
         await self._check_four_eyes(reviewer_id, transaction_id)
         locked = await lock_transfer(self._uow, transaction_id)
         transaction = locked.transaction
@@ -96,9 +98,9 @@ class FraudReviewService:
             meta={"decision": decision, "alert_ids": [str(alert.id) for alert in alerts]},
         )
         await self._uow.commit()
+        metrics.FRAUD_REVIEWS.labels(decision=decision).inc()
         logger.info(
             "transfer_reviewed",
-            transaction_id=str(transaction.id),
             reviewer_id=str(reviewer_id),
             decision=decision,
         )

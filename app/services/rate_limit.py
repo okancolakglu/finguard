@@ -10,6 +10,7 @@ from typing import Protocol
 import structlog
 from redis.exceptions import RedisError
 
+from app.core import metrics
 from app.core.config import Settings
 from app.infra.rate_limit_store import WindowState
 
@@ -83,6 +84,7 @@ class RateLimiter:
                 member=uuid.uuid4().hex,
             )
         except RedisError:
+            metrics.REDIS_FAIL_OPEN.labels(component="rate_limit").inc()
             logger.warning("rate_limit_unavailable", policy=str(policy))
             return None
         return RateLimitResult(

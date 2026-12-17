@@ -43,7 +43,7 @@ get an acknowledgement within a few days.
 | Request floods | Per-user and per-IP sliding-window limits; body size limit |
 | IP spoofing | `X-Forwarded-For` only from configured trusted proxies, read from the right |
 | Leaking fraud internals | Scores and rule details only on ANALYST/ADMIN endpoints; customers see the final status |
-| Secrets in logs | Structured logging with redaction of password/token/authorization keys; log lines identify users by id, not by email |
+| Secrets in logs | Structured logging with redaction of password/token/authorization keys; log lines identify users by id, not by email; a test drives a full flow and asserts that no password, token or email appears in the log output |
 | Unsafe production config | Startup refuses placeholder/weak secrets, debug mode and debug logging |
 | Browser-based attacks | Strict CSP, `nosniff`, frame denial, `no-store`; CORS limited to explicit origins without credentials; HSTS in production |
 | Vulnerable dependencies | `pip-audit` over every locked dependency and `bandit` in CI |

@@ -10,6 +10,7 @@ from fastapi import Depends, Request
 
 from app.api.client_ip import client_ip
 from app.api.deps import ClockDep, CurrentUser, ResourcesDep
+from app.core import metrics
 from app.core.exceptions import RateLimitExceededError
 from app.infra.rate_limit_store import RedisRateLimitStore
 from app.middleware.rate_limit_headers import STATE_KEY
@@ -49,6 +50,7 @@ async def _enforce(
         return
     _record(request, result)
     if not result.allowed:
+        metrics.RATE_LIMITED.labels(policy=policy).inc()
         logger.info("rate_limited", policy=str(policy))
         raise RateLimitExceededError(result.reset_after_seconds)
 

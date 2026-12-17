@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator, Callable
 from functools import partial
 from typing import Annotated
 
+import structlog
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -76,6 +77,7 @@ async def get_current_user(
     user = await uow.users.get(user_id)
     if user is None or not user.is_active:
         raise InvalidTokenError
+    structlog.contextvars.bind_contextvars(user_id=str(user.id))  # cleared per request
     return user
 
 

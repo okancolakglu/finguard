@@ -59,6 +59,9 @@ class Settings(BaseSettings):
 
     health_check_timeout_seconds: float = Field(default=2.0, gt=0)
 
+    # Bearer token for GET /metrics (Prometheus). Unset: the endpoint returns 404.
+    metrics_token: SecretStr | None = Field(default=None, min_length=32)
+
     jwt_secret_key: SecretStr = Field(min_length=32)
     jwt_algorithm: Literal["HS256"] = "HS256"
     jwt_issuer: str = "finguard"

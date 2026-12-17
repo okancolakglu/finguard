@@ -1,3 +1,4 @@
+import time
 import uuid
 from collections.abc import Collection, Sequence
 from decimal import Decimal
@@ -7,6 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import metrics
 from app.core.exceptions import AccountAlreadyExistsError
 from app.db.errors import violated_constraint
 from app.db.types import ZERO
@@ -43,6 +45,7 @@ class AccountRepository:
         locks in the same global order and two transactions can never wait on each other
         in a cycle (no deadlock). populate_existing refreshes already-loaded instances.
         """
+        started = time.perf_counter()
         result = await self._session.scalars(
             select(Account)
             .where(Account.id.in_(account_ids))
@@ -50,7 +53,9 @@ class AccountRepository:
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        return list(result.all())
+        accounts = list(result.all())
+        metrics.ACCOUNT_LOCK_WAIT.observe(time.perf_counter() - started)
+        return accounts
 
     async def get_or_create_system_account(self, currency: str) -> Account:
         """Race-safe lazy creation of the treasury account for ``currency``.

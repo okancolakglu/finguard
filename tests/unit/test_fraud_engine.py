@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 import structlog
+from prometheus_client import REGISTRY
 
 from app.core.config import Settings
 from app.models.enums import FraudOutcome
@@ -141,3 +142,13 @@ async def test_default_weight_table(settings: Settings, codes: set[str]) -> None
     assert {result.code for result in decision.triggered} == codes
     by_hits = {0: FraudOutcome.APPROVED, 1: FraudOutcome.FLAGGED}
     assert decision.decision is by_hits.get(len(codes), FraudOutcome.REJECTED)
+
+
+async def test_rule_errors_are_counted_per_rule(settings: Settings) -> None:
+    before = REGISTRY.get_sample_value("finguard_fraud_rule_errors_total", {"rule": "BROKEN"}) or 0
+    engine = FraudEngine([BrokenRule(90), FixedRule("A", 10)], settings)
+
+    await engine.evaluate(make_ctx())
+
+    after = REGISTRY.get_sample_value("finguard_fraud_rule_errors_total", {"rule": "BROKEN"})
+    assert after == before + 1

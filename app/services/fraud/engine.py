@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 import structlog
 
+from app.core import metrics
 from app.core.config import Settings
 from app.services.fraud.base import (
     MAX_SCORE,
@@ -28,6 +29,9 @@ class FraudEngine:
 
     async def evaluate(self, ctx: FraudContext) -> FraudDecision:
         results = tuple([await self._run(rule, ctx) for rule in self._rules])
+        for result in results:
+            if "rule_error" in result.details:
+                metrics.FRAUD_RULE_ERRORS.labels(rule=result.code).inc()
         score = min(MAX_SCORE, sum(result.score for result in results if result.triggered))
         return FraudDecision(score=score, decision=decide(score, self._settings), results=results)
 

@@ -17,6 +17,7 @@ from typing import Any, Protocol
 import structlog
 from redis.exceptions import RedisError
 
+from app.core import metrics
 from app.core.config import Settings
 from app.core.exceptions import IdempotencyKeyInUseError, IdempotencyKeyReusedError
 
@@ -91,6 +92,7 @@ class IdempotencyGuard:
                 key, lock_value, self._settings.idempotency_lock_ttl_seconds
             )
         except RedisError:
+            metrics.REDIS_FAIL_OPEN.labels(component="idempotency").inc()
             logger.warning("idempotency_redis_unavailable", operation="begin", user_id=str(user_id))
             return Lease(key, request_hash, lock_value=None)
         if existing is None:
@@ -117,6 +119,7 @@ class IdempotencyGuard:
                 lease.redis_key, json.dumps(record), self._settings.idempotency_response_ttl_seconds
             )
         except RedisError:
+            metrics.REDIS_FAIL_OPEN.labels(component="idempotency").inc()
             logger.warning("idempotency_redis_unavailable", operation="complete")
 
     async def abandon(self, lease: Lease) -> None:
@@ -127,4 +130,5 @@ class IdempotencyGuard:
             await self._store.delete_if_equals(lease.redis_key, lease.lock_value)
         except RedisError:
             # The lock expires on its own after idempotency_lock_ttl_seconds.
+            metrics.REDIS_FAIL_OPEN.labels(component="idempotency").inc()
             logger.warning("idempotency_redis_unavailable", operation="abandon")

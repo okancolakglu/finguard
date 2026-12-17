@@ -13,6 +13,7 @@ from typing import Final, Protocol
 import structlog
 from redis.exceptions import RedisError
 
+from app.core import metrics
 from app.core.config import Settings
 from app.services.fraud.base import LocationSignals
 
@@ -69,6 +70,7 @@ class LocationSignalCollector:
                 ttl_seconds=self._settings.fraud_location_window_seconds,
             )
         except RedisError:
+            metrics.REDIS_FAIL_OPEN.labels(component="fraud_signals").inc()
             logger.warning("fraud_signals_unavailable", signal="location", user_id=str(user_id))
             return LocationSignals.unavailable("redis_unavailable")
         locations = [event.split(_FIELD_SEPARATOR)[1:] for event in events]
