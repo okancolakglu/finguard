@@ -20,6 +20,8 @@ All notable changes to this project are documented here. The format follows
 - Vitest unit tests and Playwright end-to-end tests (including accessibility checks and
   per-client lockout behind the proxy); new `web` and `e2e` CI jobs.
 - ADRs 0025 (web console architecture) and 0026 (browser token storage).
+- README screenshots of the console in both themes and on a phone, a short demo of a
+  held transfer being approved, and a social preview image (`docs/images/`).
 
 ### Changed
 

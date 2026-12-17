@@ -6,6 +6,10 @@
 ![mypy strict](https://img.shields.io/badge/mypy-strict-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
+![FinGuard web console: a customer dashboard with EUR and USD balances, 6,000 EUR held while a transfer is under review, and recent activity](docs/images/dashboard-light.png)
+
+![Demo, 19 seconds: Bob signs in and sends 5,200 EUR to a new recipient; the transfer is held for review; an analyst checks the rule breakdown and approves it with a note; the admin's ledger check reports 0 discrepancies](docs/images/demo.gif)
+
 A payment-processing REST API with real-time fraud detection: idempotent transfers on a
 double-entry ledger, a rule-based fraud engine with held funds and analyst review, and
 the operational pieces a payment service needs (rate limiting, metrics, timeouts,
@@ -160,7 +164,7 @@ Customers never see fraud scores or rule names; a held transfer is "Under review
 Errors show their message, HTTP status, code and `request_id` (with a Copy button);
 `429` and `503` count down `Retry-After` and offer a retry with the same key. Both
 themes meet WCAG 2.1 AA (checked with axe in the end-to-end tests), everything works
-with the keyboard, and motion respects reduced-motion settings. Screenshots will follow.
+with the keyboard, and motion respects reduced-motion settings. See [Screenshots](#screenshots).
 
 ### Demo accounts
 
@@ -207,6 +211,39 @@ cd web
 npm ci
 npm run dev        # http://127.0.0.1:5173, proxies /api to the API on :8000
 ```
+
+## Screenshots
+
+All screens show the local demo data from `make seed`; the money is simulated.
+
+| Light | Dark |
+|-------|------|
+| ![Customer dashboard in the light theme: balances, held funds and recent activity](docs/images/dashboard-light.png) | ![The same customer dashboard in the dark theme](docs/images/dashboard-dark.png) |
+
+**Transfer held for review.** A first payment of 5,200 EUR to a new recipient scores 40:
+the funds are reserved, not moved, and the customer sees "Under review" with the
+transfer's idempotency key, never the score or the rule.
+
+![Transfer result: "Under review", 5,200 EUR reserved, with the Idempotency-Key and a retry button that reuses it](docs/images/transfer-flagged.png)
+
+**Analyst alert detail.** Every rule's result, including the ones that did not match,
+with the engine's decision and a review that requires a note.
+
+![Fraud alert detail: transaction, engine decision FLAGGED with score 40, four rule cards where only "New recipient, large amount" triggered, and the approve or reject panel](docs/images/alert-detail.png)
+
+**Fraud statistics.** Engine decisions, alert review outcomes and the rules that fired;
+each chart has a table view.
+
+![Fraud statistics: counts of scored and flagged transfers and open alerts, with bar charts of engine decisions, alert reviews and rules that fired](docs/images/fraud-stats.png)
+
+**Admin console.** Ledger integrity check, system health, deposits, account lookup and
+role changes.
+
+![Admin console: ledger integrity "Healthy: 0 discrepancies", system health with PostgreSQL, Redis and migrations healthy, and the deposit, account and role forms](docs/images/admin-integrity.png)
+
+**Phone.** The customer screens on a 390 px wide viewport, with bottom navigation.
+
+<img src="docs/images/mobile-dashboard.png" width="320" alt="Customer dashboard on a phone: greeting, EUR account with held funds, USD account, and bottom navigation">
 
 ## Try it by hand
 
