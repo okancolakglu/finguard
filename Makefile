@@ -4,7 +4,8 @@
 RUN := uv run --frozen python -m
 
 .PHONY: help install lint format typecheck audit test test-unit test-integration test-services \
-        check migrations-check up down logs migrate revision loadtest demo explain
+        check migrations-check up down logs migrate revision loadtest demo explain \
+        web-install web-check web-gen-api
 
 help: ## Show available targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -63,6 +64,15 @@ loadtest: ## k6 load test against the compose stack (relaxed limits; results in 
 
 demo: ## Scripted walkthrough: transfers, replay, fraud review, rate limit, reconciliation
 	sh scripts/demo.sh
+
+web-install: ## Install the web UI's dependencies (npm ci)
+	cd web && npm ci
+
+web-check: ## Web UI: lint, type check, unit tests and production build
+	cd web && npm run lint && npm run typecheck && npm test && npm run build
+
+web-gen-api: ## Regenerate the web UI's API types from the running API's /openapi.json
+	cd web && npm run gen:api
 
 explain: ## EXPLAIN (ANALYZE, BUFFERS) of the hot queries against the compose database
 	docker compose run --rm --no-deps -v "$(CURDIR)/scripts:/srv/scripts:ro" api \

@@ -13,6 +13,7 @@ repos:
       - id: detect-private-key
       - id: check-added-large-files
         args: [--maxkb=200]
+        exclude: ^web/package-lock\.json$
 
   # Keep rev in step with the ruff version in uv.lock.
   - repo: https://github.com/astral-sh/ruff-pre-commit

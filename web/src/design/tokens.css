@@ -1,0 +1,57 @@
+/* Design tokens. Light is the default; [data-theme="dark"] on <html> switches every
+   value at once. Semantic colours are reserved for money status. */
+:root {
+  color-scheme: light;
+  --bg: #f1f2f5;
+  --sf: #ffffff;
+  --sf2: #f6f7f9;
+  --ln: #dcdfe5;
+  --tx: #12161d;
+  --mu: #546072;
+  --side: #12161d;
+  --side-tx: #e8ebf1;
+  --side-mu: #a0aabb;
+  --acc: #2a5bd7;
+  --on-acc: #ffffff;
+  --gfg: #0b6b42;
+  --gbg: #e1f3e9;
+  --afg: #7f4a00;
+  --abg: #fbebc8;
+  --rfg: #b01e17;
+  --rbg: #fbe3e0;
+  --xfg: #465061;
+  --xbg: #e6e8ed;
+  --bfg: #2c4b8f;
+  --bbg: #e2e9f8;
+  --sh: 0 1px 2px rgba(18, 22, 29, 0.06), 0 6px 20px rgba(18, 22, 29, 0.05);
+  --code-bg: #12161d;
+  --code-tx: #e8ebf1;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0e14;
+  --sf: #141922;
+  --sf2: #1a202b;
+  --ln: #2a3242;
+  --tx: #e8ebf1;
+  --mu: #a0aabb;
+  --side: #080a0f;
+  --side-tx: #e8ebf1;
+  --side-mu: #a0aabb;
+  --acc: #7f9de5;
+  --on-acc: #0b0e14;
+  --gfg: #62d6a0;
+  --gbg: #10301f;
+  --afg: #f5bc52;
+  --abg: #35280c;
+  --rfg: #ff9188;
+  --rbg: #3b1613;
+  --xfg: #b0b8c6;
+  --xbg: #232a37;
+  --bfg: #9db8f5;
+  --bbg: #18243f;
+  --sh: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.3);
+  --code-bg: #080a0f;
+  --code-tx: #e8ebf1;
+}
