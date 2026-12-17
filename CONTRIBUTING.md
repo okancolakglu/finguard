@@ -11,6 +11,18 @@ make test-services      # throwaway Postgres (5433) and Redis (6380) for integra
 make check              # lint, mypy --strict, pip-audit, bandit, tests with coverage
 ```
 
+Git hooks run ruff, ruff format, mypy and basic file checks (whitespace, YAML/TOML
+syntax, merge markers, private keys, large files) before every commit. pre-commit is
+not a project dependency; run it through `uvx`:
+
+```bash
+uvx pre-commit install           # once per clone
+uvx pre-commit run --all-files   # everything, e.g. after changing the hook config
+```
+
+The mypy hook calls `uv run --frozen python -m mypy`, like the Makefile, so it uses the
+locked dependencies and works on Windows with Smart App Control (see the README).
+
 ## Rules of the codebase
 
 - **Layers:** router → service → repository → model. Routers hold no SQL and never
