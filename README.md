@@ -122,8 +122,9 @@ Then explore:
   ```
 
   Then `docker compose down` and `docker compose up -d --wait`. `TRUSTED_PROXIES` follows
-  `WEB_PROXY_IP` as a `/32`; leave it empty in `.env`. For the browser tests also set
-  `E2E_COMPOSE_NETWORK` if the compose project is not named `finguard`.
+  `WEB_PROXY_IP` as a `/32`; leave it empty in `.env`. For the browser tests, export
+  the same `WEB_PROXY_IP` (and `E2E_COMPOSE_NETWORK` if the compose project is not
+  named `finguard`).
 - **"No address associated with hostname"** from `migrate` after an upgrade: the
   containers are still attached to the old network. Run `docker compose down` once
   (volumes are kept) and start again.
