@@ -66,7 +66,9 @@ async def main() -> None:
     server = uvicorn.Server(
         uvicorn.Config(
             create_worker_app(resources),
-            host="0.0.0.0",  # noqa: S104 - container port, not published to the host
+            # All interfaces of the container, so Prometheus can scrape it on the compose
+            # network; the port is never published to the host.
+            host="0.0.0.0",  # noqa: S104  # nosec B104
             port=settings.worker_metrics_port,
             log_config=None,
             access_log=False,
