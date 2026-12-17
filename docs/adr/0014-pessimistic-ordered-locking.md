@@ -26,9 +26,11 @@ There are two standard answers:
   then cannot change before the write.
 - Lock hold time stays short. Cheap checks run before locking, nothing calls the network
   while locks are held, and the transaction commits right after the writes.
-- Settlement locks the transaction row first, then the accounts. Two analysts deciding
-  the same case are serialised, and nothing else ever locks a transaction row before an
-  account, so no cycle is possible.
+- **Global lock order: accounts (ascending id), then the transaction row.** An
+  analyst review reads the transfer without a lock, locks both accounts with the same
+  ordered primitive, then locks the transaction row (`FOR UPDATE`) and re-checks its
+  status. Two analysts deciding the same case are serialised on the account locks.
+  No code path locks a transaction row before an account, so no cycle is possible.
 
 ## Why not optimistic for money
 - Hot accounts (a merchant, a treasury) are exactly where conflicts are frequent.
