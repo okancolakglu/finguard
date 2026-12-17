@@ -97,6 +97,13 @@ class FraudAlertRepository:
     async def list_page(
         self, filters: AlertFilter, after: tuple[datetime, uuid.UUID] | None, limit: int
     ) -> Sequence[FraudAlert]:
+        result = await self._session.scalars(self.page_query(filters, after, limit))
+        return result.all()
+
+    @staticmethod
+    def page_query(
+        filters: AlertFilter, after: tuple[datetime, uuid.UUID] | None, limit: int
+    ) -> Select[FraudAlert]:
         """Newest first; keyset on (created_at, id)."""
         query = select(FraudAlert)
         if filters.review_status is not None:
@@ -109,10 +116,7 @@ class FraudAlertRepository:
             query = query.where(FraudAlert.created_at < filters.created_to)
         if after is not None:
             query = query.where(tuple_(FraudAlert.created_at, FraudAlert.id) < tuple_(*after))
-        result = await self._session.scalars(
-            query.order_by(FraudAlert.created_at.desc(), FraudAlert.id.desc()).limit(limit)
-        )
-        return result.all()
+        return query.order_by(FraudAlert.created_at.desc(), FraudAlert.id.desc()).limit(limit)
 
     async def counts(self, created_from: datetime, created_to: datetime) -> FraudCounts:
         decisions = await self._session.execute(

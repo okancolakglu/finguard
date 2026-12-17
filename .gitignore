@@ -11,6 +11,7 @@ __pycache__/
 coverage.xml
 coverage.json
 .audit-requirements.txt
+loadtest/results/
 htmlcov/
 
 # Environment (never commit real secrets)

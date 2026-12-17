@@ -47,16 +47,20 @@ class LedgerRepository:
         )
         return seq or 0
 
-    async def list_page(
-        self, account_id: uuid.UUID, before_seq: int | None, limit: int
-    ) -> Sequence[LedgerEntry]:
+    @staticmethod
+    def page_query(
+        account_id: uuid.UUID, before_seq: int | None, limit: int
+    ) -> Select[LedgerEntry]:
         """Newest first. Keyset: ``entry_seq < before_seq`` uses the unique index directly."""
         query = select(LedgerEntry).where(LedgerEntry.account_id == account_id)
         if before_seq is not None:
             query = query.where(LedgerEntry.entry_seq < before_seq)
-        result = await self._session.scalars(
-            query.order_by(LedgerEntry.entry_seq.desc()).limit(limit)
-        )
+        return query.order_by(LedgerEntry.entry_seq.desc()).limit(limit)
+
+    async def list_page(
+        self, account_id: uuid.UUID, before_seq: int | None, limit: int
+    ) -> Sequence[LedgerEntry]:
+        result = await self._session.scalars(self.page_query(account_id, before_seq, limit))
         return result.all()
 
     # ------------------------------------------------------------ integrity queries

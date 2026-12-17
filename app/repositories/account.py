@@ -3,7 +3,7 @@ import uuid
 from collections.abc import Collection, Sequence
 from decimal import Decimal
 
-from sqlalchemy import func, select, text
+from sqlalchemy import Select, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,6 +38,16 @@ class AccountRepository:
         locked = await self.get_for_update_ordered([account_id])
         return locked[0] if locked else None
 
+    @staticmethod
+    def lock_query(account_ids: Collection[uuid.UUID]) -> Select[Account]:
+        return (
+            select(Account)
+            .where(Account.id.in_(account_ids))
+            .order_by(Account.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+
     async def get_for_update_ordered(self, account_ids: Collection[uuid.UUID]) -> list[Account]:
         """Lock several accounts in one statement, always in ascending id order.
 
@@ -46,13 +56,7 @@ class AccountRepository:
         in a cycle (no deadlock). populate_existing refreshes already-loaded instances.
         """
         started = time.perf_counter()
-        result = await self._session.scalars(
-            select(Account)
-            .where(Account.id.in_(account_ids))
-            .order_by(Account.id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
+        result = await self._session.scalars(self.lock_query(account_ids))
         accounts = list(result.all())
         metrics.ACCOUNT_LOCK_WAIT.observe(time.perf_counter() - started)
         return accounts

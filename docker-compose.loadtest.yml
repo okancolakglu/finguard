@@ -1,0 +1,26 @@
+# Load-test overlay: `make loadtest`. It raises rate limits and the velocity rule's
+# threshold so the run measures the API, not the limiter (both stay in the request
+# path: every request still runs the Lua script and the velocity count).
+services:
+  api:
+    environment:
+      RATE_LIMIT_API_LIMIT: "100000000"
+      RATE_LIMIT_TRANSFER_LIMIT: "100000000"
+      RATE_LIMIT_AUTH_LIMIT: "100000000"
+      RATE_LIMIT_LOGIN_LIMIT: "100000000"
+      FRAUD_VELOCITY_MAX_TRANSFERS: "100000000"
+
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["loadtest"]
+    environment:
+      BASE_URL: http://api:8000/api/v1
+      ADMIN_EMAIL: ${LOADTEST_ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${LOADTEST_ADMIN_PASSWORD:-}
+    volumes:
+      - ./loadtest:/scripts:ro
+      - ./loadtest/results:/results
+    command: ["run", "--quiet", "/scripts/scenarios.js"]
+    depends_on:
+      api:
+        condition: service_healthy

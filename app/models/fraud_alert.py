@@ -34,6 +34,8 @@ class FraudAlert(UUIDPrimaryKeyMixin, Base):
             name="review_fields_together",
         ),
         Index("ix_fraud_alerts_review_status_created_at", "review_status", "created_at", "id"),
+        # The unfiltered queue, newest first (keyset on created_at, id).
+        Index("ix_fraud_alerts_created_at_id", "created_at", "id"),
         Index("ix_fraud_alerts_rule_code_created_at", "rule_code", "created_at"),
     )
 
