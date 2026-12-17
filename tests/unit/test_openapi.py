@@ -1,4 +1,4 @@
-"""The generated OpenAPI document is complete enough for client developers."""
+"""The OpenAPI document is complete enough for client developers."""
 
 from typing import Any
 

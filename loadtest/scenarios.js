@@ -12,20 +12,20 @@ const BASE = __ENV.BASE_URL || 'http://api:8000/api/v1';
 const ADMIN_EMAIL = __ENV.ADMIN_EMAIL;
 const ADMIN_PASSWORD = __ENV.ADMIN_PASSWORD;
 const USERS = Number(__ENV.USERS || 60);
-const PHASE = Number(__ENV.PHASE_SECONDS || 30);
+const SCENARIO_SECONDS = Number(__ENV.SCENARIO_SECONDS || 30);
 // Init code runs once per VU, so values shared with the scenarios come from setup().
 const RUN = `${Date.now()}`;
 const PASSWORD = `lt-${RUN}-violet-tram`;
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 const SCENARIOS = ['login', 'transfers', 'replay', 'hot_account'];
 
-function phase(name, vus, index) {
+function scenario(name, vus, index) {
   return {
     executor: 'constant-vus',
     exec: name === 'hot_account' ? 'hotAccount' : name,
     vus,
-    duration: `${PHASE}s`,
-    startTime: `${index * (PHASE + 5)}s`,
+    duration: `${SCENARIO_SECONDS}s`,
+    startTime: `${index * (SCENARIO_SECONDS + 5)}s`,
   };
 }
 
@@ -40,10 +40,10 @@ for (const name of SCENARIOS) {
 export const options = {
   setupTimeout: '10m',
   scenarios: {
-    login: phase('login', 10, 0),
-    transfers: phase('transfers', 20, 1),
-    replay: phase('replay', 20, 2),
-    hot_account: phase('hot_account', 50, 3),
+    login: scenario('login', 10, 0),
+    transfers: scenario('transfers', 20, 1),
+    replay: scenario('replay', 20, 2),
+    hot_account: scenario('hot_account', 50, 3),
   },
   thresholds: perScenario,
   summaryTrendStats: ['avg', 'med', 'p(95)', 'p(99)', 'max'],
@@ -138,7 +138,7 @@ function row(name, metrics) {
   const failed = metrics[`http_req_failed{scenario:${name}}`].values.rate;
   const count = metrics[`http_reqs{scenario:${name}}`].values.count;
   const ms = (v) => v.toFixed(1).padStart(8);
-  return `${name.padEnd(12)}${String(count).padStart(8)}${(count / PHASE).toFixed(1).padStart(9)}`
+  return `${name.padEnd(12)}${String(count).padStart(8)}${(count / SCENARIO_SECONDS).toFixed(1).padStart(9)}`
     + `${ms(duration.med)}${ms(duration['p(95)'])}${ms(duration['p(99)'])}`
     + `${(failed * 100).toFixed(2).padStart(9)}%`;
 }

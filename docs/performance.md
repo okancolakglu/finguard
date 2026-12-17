@@ -59,7 +59,7 @@ Reading the numbers:
 
 Caveats: a single node on a laptop, Docker Desktop on Windows (virtualised networking
 and I/O), the load generator competes for the same CPU, small data volumes (about 11,000
-transactions after the run), no warm-up phase. Absolute numbers on Linux servers with
+transactions after the run), no warm-up period. Absolute numbers on Linux servers with
 several API processes will be higher. The relative costs are the point.
 
 ## Query plans

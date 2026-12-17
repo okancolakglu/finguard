@@ -1,4 +1,4 @@
-"""Metadata for the generated OpenAPI document (/docs, /openapi.json)."""
+"""Metadata for the OpenAPI document served at /docs and /openapi.json."""
 
 from typing import Any, Final
 
