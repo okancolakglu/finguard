@@ -55,7 +55,10 @@ class FraudAlertDetailResponse(BaseModel):
 
 
 class ReviewRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"examples": [{"note": "Customer confirmed the payment by phone."}]},
+    )
 
     note: Annotated[str, Field(min_length=1, max_length=500)]
 

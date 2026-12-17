@@ -34,7 +34,7 @@ async def list_accounts(user: CurrentUser, service: AccountServiceDep) -> list[A
 @router.get(
     "/{account_id}",
     summary="Get an account (owner, ANALYST or ADMIN)",
-    responses=error_responses(401, 404),
+    responses=error_responses(401, 404, 422),
 )
 async def get_account(
     account_id: uuid.UUID, user: CurrentUser, service: AccountServiceDep

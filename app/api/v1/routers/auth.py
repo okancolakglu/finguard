@@ -35,6 +35,10 @@ def _token_response(tokens: IssuedTokens) -> TokenResponse:
 @router.post(
     "/register",
     status_code=status.HTTP_201_CREATED,
+    summary="Create a USER account holder",
+    description="Passwords must be 12 to 128 characters long and must not be a common "
+    "password, a sequence, use fewer than 4 distinct characters or contain the email's "
+    "local part.",
     responses=error_responses(409, 422),
 )
 async def register(body: RegisterRequest, service: AuthServiceDep) -> UserResponse:
@@ -44,7 +48,10 @@ async def register(body: RegisterRequest, service: AuthServiceDep) -> UserRespon
 
 @router.post(
     "/login",
-    responses=error_responses(401, 422, 429),
+    summary="Exchange email and password for an access and a refresh token",
+    description="Unknown email and wrong password give the same 401. After repeated "
+    "failures for one email from one IP address, login answers 429 until Retry-After.",
+    responses=error_responses(401, 422),
     dependencies=[Depends(limit_per_ip(RateLimitPolicy.LOGIN))],
 )
 async def login(
@@ -63,11 +70,23 @@ async def login(
     return _token_response(tokens)
 
 
-@router.post("/refresh", responses=error_responses(401, 422))
+@router.post(
+    "/refresh",
+    summary="Rotate the refresh token",
+    description="Returns a new token pair and invalidates the presented refresh token. "
+    "Presenting a refresh token a second time revokes its whole family (all sessions "
+    "descended from the same login).",
+    responses=error_responses(401, 422),
+)
 async def refresh(body: RefreshRequest, service: AuthServiceDep) -> TokenResponse:
     return _token_response(await service.refresh(body.refresh_token))
 
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, responses=error_responses(422))
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Revoke a refresh token's family",
+    responses=error_responses(422),
+)
 async def logout(body: RefreshRequest, service: AuthServiceDep) -> None:
     await service.logout(body.refresh_token)

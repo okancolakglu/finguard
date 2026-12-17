@@ -61,6 +61,7 @@ async def deposit(
 @router.get(
     "/ledger/verify",
     summary="Reconcile balances against the ledger (empty list = healthy)",
+    responses=error_responses(422),
 )
 async def verify_ledger(
     service: LedgerIntegrityServiceDep,

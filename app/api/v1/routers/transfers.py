@@ -38,6 +38,26 @@ DeviceId = Annotated[
 ]
 
 
+TRANSFER_DESCRIPTION: Final = """
+Moves `amount` from the caller's source account to any destination account with the
+same currency.
+
+**Idempotency.** `Idempotency-Key` is required. Repeating a request with the same key
+and the same body returns the stored response with its original status code and the
+header `Idempotent-Replayed: true`; no money moves again. The same key with a different
+body gives `422 idempotency_key_reused`; a key whose first request is still running
+gives `409 idempotency_key_in_use` with `Retry-After`.
+
+**Fraud outcome** (in `status`): `COMPLETED` moves the money; `FLAGGED` holds the amount
+on the source account until an analyst approves or rejects it (or the hold expires
+after 24 hours); `REJECTED` moves nothing. All three are `201`: the request was
+recorded.
+
+`X-Client-Location` and `X-Device-Id` are optional fraud signals. They are not part of
+the idempotency fingerprint.
+""".strip()
+
+
 def client_context(
     request: Request, location: ClientLocation = None, device_id: DeviceId = None
 ) -> ClientContext:
@@ -52,7 +72,19 @@ def client_context(
     status_code=status.HTTP_201_CREATED,
     response_model=TransferResponse,
     summary="Transfer money between accounts (idempotent)",
-    responses=error_responses(401, 404, 409, 422, 429),
+    description=TRANSFER_DESCRIPTION,
+    responses={
+        status.HTTP_201_CREATED: {
+            "description": "Transfer recorded: COMPLETED, FLAGGED (funds held) or REJECTED.",
+            "headers": {
+                REPLAYED_HEADER: {
+                    "description": "`true` when this is a stored response being replayed.",
+                    "schema": {"type": "string", "enum": ["true"]},
+                }
+            },
+        },
+        **error_responses(401, 404, 409, 422),
+    },
     dependencies=[Depends(limit_per_user(RateLimitPolicy.TRANSFER))],
 )
 async def create_transfer(
@@ -109,7 +141,7 @@ async def list_transfers(
 @router.get(
     "/{transfer_id}",
     summary="Get a transfer (initiator, ANALYST or ADMIN)",
-    responses=error_responses(401, 404),
+    responses=error_responses(401, 404, 422),
 )
 async def get_transfer(
     transfer_id: uuid.UUID, user: CurrentUser, service: TransferServiceDep

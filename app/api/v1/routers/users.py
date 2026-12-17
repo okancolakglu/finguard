@@ -9,7 +9,7 @@ from app.schemas.user import RoleUpdateRequest, UserResponse
 router = APIRouter(prefix="/users", tags=["users"])
 
 
-@router.get("/me", responses=error_responses(401))
+@router.get("/me", summary="The authenticated user", responses=error_responses(401))
 async def read_me(user: CurrentUser) -> UserResponse:
     return UserResponse.model_validate(user)
 

@@ -10,6 +10,10 @@ from app.schemas.money import MoneyIn, MoneyOut
 
 
 class DepositRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"amount": "1000.00", "reference": "Opening balance"}]}
+    )
+
     amount: MoneyIn
     reference: Annotated[str | None, Field(max_length=140)] = None
 

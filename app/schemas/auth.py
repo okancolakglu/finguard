@@ -1,6 +1,14 @@
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, EmailStr, Field, ValidationInfo, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    ValidationInfo,
+    field_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from app.core.password_policy import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, password_problem
@@ -10,6 +18,12 @@ Password = Annotated[str, Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSW
 
 
 class RegisterRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"email": "ada@example.com", "password": "violet tram signal orchard"}]
+        }
+    )
+
     email: NormalizedEmail
     password: Password
 
@@ -23,6 +37,12 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"email": "ada@example.com", "password": "violet tram signal orchard"}]
+        }
+    )
+
     email: NormalizedEmail
     # No policy check here: an old password must still be able to log in.
     password: Annotated[str, Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)]

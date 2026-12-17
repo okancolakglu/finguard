@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import metrics
+from app.api import metrics, openapi
 from app.api.errors import register_exception_handlers
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
@@ -58,7 +58,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     docs_enabled = not settings.is_production
     app = FastAPI(
         title=settings.app_name,
-        version="0.1.0",
+        version=openapi.API_VERSION,
+        description=openapi.DESCRIPTION,
+        openapi_tags=openapi.TAGS,
         lifespan=lifespan,
         debug=settings.debug,
         docs_url="/docs" if docs_enabled else None,

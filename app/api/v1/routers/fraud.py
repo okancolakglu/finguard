@@ -59,7 +59,7 @@ async def list_alerts(  # noqa: PLR0913, PLR0917 - one parameter per documented 
 @router.get(
     "/alerts/{alert_id}",
     summary="An alert with the full rule breakdown of its transfer",
-    responses=error_responses(404),
+    responses=error_responses(404, 422),
 )
 async def get_alert(
     alert_id: uuid.UUID, service: FraudReviewServiceDep
@@ -111,7 +111,11 @@ async def reject(
     return _review_response(result)
 
 
-@router.get("/stats", summary="Decision, rule and review counts over a date range")
+@router.get(
+    "/stats",
+    summary="Decision, rule and review counts over a date range",
+    responses=error_responses(422),
+)
 async def stats(
     service: FraudReviewServiceDep,
     created_from: CreatedFrom = None,

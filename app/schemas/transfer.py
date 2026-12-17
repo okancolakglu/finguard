@@ -10,7 +10,19 @@ from app.schemas.money import MoneyIn, MoneyOut
 
 
 class TransferRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {
+                    "source_account_id": "0b6f1d1e-3c55-4a8e-9b51-7d0c2f4e8a11",
+                    "destination_account_id": "8d2e4f60-91a7-4c3b-b2d5-1e6f7a8b9c02",
+                    "amount": "125.50",
+                    "description": "Invoice 2026-041",
+                }
+            ]
+        },
+    )
 
     source_account_id: uuid.UUID
     destination_account_id: uuid.UUID
