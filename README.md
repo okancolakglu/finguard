@@ -806,6 +806,17 @@ Each significant decision has a short Architecture Decision Record in
 - **Distributed guessing.** Login lockout is per email and IP pair; a botnet spreading
   guesses for one email across many IPs is only slowed by the per-IP limits. A
   per-account counter with CAPTCHA or step-up verification would close that gap.
+- **No account recovery or second factor.** There is no password reset, no email
+  verification and no MFA: registration only checks the password policy, and a lost
+  password cannot be recovered through the API. A real deployment would add verified
+  email, reset tokens with short expiry, and TOTP or WebAuthn.
+- **No real money rails.** Money enters only through admin deposits, which are simulated
+  top-ups from the per-currency treasury account; there are no payouts and no bank or
+  card integration. Connecting rails would mean settlement files or PSP callbacks
+  reconciled against the ledger.
+- **No notifications or webhooks.** Clients learn about FLAGGED, approved, rejected or
+  expired transfers only by polling `GET /transfers/{id}`. Signed webhooks fed from the
+  outbox mentioned above would push these state changes.
 
 ## License
 
