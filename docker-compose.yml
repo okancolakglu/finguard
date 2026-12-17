@@ -16,6 +16,9 @@ x-app: &app
     POSTGRES_DB: ${POSTGRES_DB:-finguard}
     REDIS_HOST: redis
     REDIS_PORT: "6379"
+    # Only the web proxy may set X-Forwarded-For, so rate limits and the login lockout
+    # stay per real client behind it. Direct callers of :8000 cannot spoof an address.
+    TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.30.250.10/32}
 
 x-postgres-healthcheck: &postgres-healthcheck
   test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -84,6 +87,32 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # The web UI: static files plus a same-origin proxy to the API (web/Dockerfile).
+  web:
+    build:
+      context: ./web
+      args:
+        # Local demos get the demo tools panel; set WEB_DEMO_TOOLS=false to leave it out.
+        VITE_DEMO_TOOLS: ${WEB_DEMO_TOOLS:-true}
+    image: finguard-web:local
+    read_only: true
+    tmpfs:
+      - /tmp
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      default:
+        # Fixed, outside the dynamic range below: TRUSTED_PROXIES names this address.
+        ipv4_address: ${WEB_PROXY_IP:-172.30.250.10}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    depends_on:
+      api:
+        condition: service_healthy
+
   # `make demo`: a scripted walkthrough of the main flows (scripts/demo.py).
   demo:
     image: finguard-api:local
@@ -98,6 +127,14 @@ services:
     depends_on:
       api:
         condition: service_healthy
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${COMPOSE_SUBNET:-172.30.250.0/24}
+          # Containers get addresses from the upper half; the web proxy has a fixed one.
+          ip_range: ${COMPOSE_IP_RANGE:-172.30.250.128/25}
 
 volumes:
   pgdata:
