@@ -29,7 +29,9 @@ Between "clearly fine" and "clearly fraud" lies a grey zone. The options are:
 ## Consequences
 - The customer waits for a human on FLAGGED transfers. Analyst capacity and SLAs become
   an operational concern (queue: `GET /fraud/alerts?review_status=OPEN`).
-- Held funds are a liability. A production system needs an expiry policy (auto-reject
-  after N days), which is out of scope here.
+- Held funds are a liability, so holds expire: the background worker releases FLAGGED
+  transfers not reviewed within `HOLD_EXPIRY_HOURS` (default 24). The transfer becomes
+  REJECTED (`HOLD_EXPIRED`), its alerts EXPIRED, and an audit entry records the system
+  as the actor (ADR-0024). DISMISSED keeps meaning "an analyst judged it legitimate".
 - The ledger stays clean: it only records money that actually moved, and the
   reconciliation checks that `held_amount` equals the sum of open FLAGGED transfers.

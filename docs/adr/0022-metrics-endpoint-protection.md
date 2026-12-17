@@ -27,3 +27,5 @@ own authentication (ADMIN JWT), or protect it with a static token.
 - The token must be distributed to the scraper (Prometheus supports
   `authorization.credentials_file`). Rotating it means updating both sides.
 - Each API process has its own counters; Prometheus aggregates across replicas.
+- The background worker serves its own `/metrics` with the same token, on the internal
+  network only (ADR-0024).

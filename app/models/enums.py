@@ -49,6 +49,7 @@ class AlertReviewStatus(StrEnum):
     OPEN = "OPEN"
     CONFIRMED = "CONFIRMED"  # analyst rejected the transfer: real fraud
     DISMISSED = "DISMISSED"  # analyst approved the transfer: false positive
+    EXPIRED = "EXPIRED"  # nobody reviewed it in time; the system released the hold
 
 
 class LedgerDirection(StrEnum):

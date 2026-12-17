@@ -130,6 +130,15 @@ class Settings(BaseSettings):
     fraud_new_recipient_threshold: Decimal = Field(default=Decimal(5000), gt=0)
     fraud_new_recipient_weight: int = Field(default=40, ge=0, le=100)
 
+    # Background worker (ADR-0024).
+    hold_expiry_hours: int = Field(default=24, ge=1)
+    hold_expiry_batch_size: int = Field(default=100, ge=1)
+    hold_expiry_interval_seconds: int = Field(default=60, ge=1)
+    reconciliation_interval_seconds: int = Field(default=300, ge=1)
+    # Reconciliation scans the whole ledger; it gets a longer limit than API requests.
+    worker_statement_timeout_ms: int = Field(default=300_000, ge=1_000)
+    worker_metrics_port: int = Field(default=9100, ge=1, le=65535)
+
     @field_validator("cors_allowed_origins")
     @classmethod
     def _explicit_origins_only(cls, value: str) -> str:

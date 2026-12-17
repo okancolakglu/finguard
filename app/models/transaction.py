@@ -58,6 +58,12 @@ class Transaction(UUIDPrimaryKeyMixin, Base):
             "initiated_by",
             "destination_account_id",
         ),
+        # Serves the hold-expiry job: only the (few) transfers still held for review.
+        Index(
+            "ix_transactions_flagged_created_at",
+            "created_at",
+            postgresql_where=text("status = 'FLAGGED'"),
+        ),
     )
 
     type: Mapped[TransactionType] = mapped_column(Enum(TransactionType, name="transaction_type"))

@@ -23,6 +23,7 @@ from app.services.fraud.stats import record_completed_amount
 from app.services.ledger import post_double_entry
 
 REVIEW_REJECTED = "REVIEW_REJECTED"
+HOLD_EXPIRED = "HOLD_EXPIRED"
 
 
 @dataclass(frozen=True, slots=True)

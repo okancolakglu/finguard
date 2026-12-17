@@ -26,9 +26,11 @@ class FraudAlert(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "fraud_alerts"
     __table_args__ = (
         CheckConstraint("score BETWEEN 0 AND 100", name="score_range"),
+        # Closed alerts have a closing time; only analyst decisions have a reviewer
+        # (EXPIRED is closed by the system).
         CheckConstraint(
             "(review_status = 'OPEN') = (reviewed_at IS NULL) "
-            "AND (reviewed_at IS NULL) = (reviewed_by IS NULL)",
+            "AND (reviewed_by IS NULL) = (review_status IN ('OPEN', 'EXPIRED'))",
             name="review_fields_together",
         ),
         Index("ix_fraud_alerts_review_status_created_at", "review_status", "created_at", "id"),

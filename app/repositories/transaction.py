@@ -75,3 +75,14 @@ class TransactionRepository:
             query.order_by(Transaction.created_at.desc(), Transaction.id.desc()).limit(limit)
         )
         return result.all()
+
+    async def flagged_before(self, cutoff: datetime, limit: int) -> Sequence[uuid.UUID]:
+        """Held transfers created before ``cutoff``, oldest first (partial index)."""
+        result = await self._session.scalars(
+            select(Transaction.id)
+            .where(Transaction.status == TransactionStatus.FLAGGED)
+            .where(Transaction.created_at < cutoff)
+            .order_by(Transaction.created_at)
+            .limit(limit)
+        )
+        return result.all()

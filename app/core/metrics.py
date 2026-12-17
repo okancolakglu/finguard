@@ -3,7 +3,7 @@ codes), never ids or free text, so cardinality stays fixed."""
 
 from typing import Final
 
-from prometheus_client import Counter, Histogram
+from prometheus_client import Counter, Gauge, Histogram
 
 _NAMESPACE: Final = "finguard"
 
@@ -70,6 +70,22 @@ REDIS_FAIL_OPEN = Counter(
     "redis_fail_open_total",
     "Redis calls that failed and were bypassed (the request continued without Redis).",
     ["component"],
+    namespace=_NAMESPACE,
+)
+JOB_RUNS = Counter(
+    "job_runs_total",
+    "Background job runs by job and result (ok, skipped, error).",
+    ["job", "result"],
+    namespace=_NAMESPACE,
+)
+HOLDS_EXPIRED = Counter(
+    "holds_expired_total",
+    "FLAGGED transfers released by the hold-expiry job.",
+    namespace=_NAMESPACE,
+)
+LEDGER_DISCREPANCIES = Gauge(
+    "ledger_discrepancies",
+    "Discrepancies found by the last ledger reconciliation (0 = consistent).",
     namespace=_NAMESPACE,
 )
 ACCOUNT_LOCK_WAIT = Histogram(
