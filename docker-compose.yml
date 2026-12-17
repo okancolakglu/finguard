@@ -61,6 +61,7 @@ services:
 
   api:
     <<: *app
+    stop_grace_period: 30s  # uvicorn drains in-flight requests for up to 20 s
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

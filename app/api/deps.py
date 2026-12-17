@@ -13,6 +13,7 @@ from app.core.config import Settings
 from app.core.exceptions import InvalidTokenError, PermissionDeniedError
 from app.core.resources import AppResources
 from app.core.security import decode_access_token
+from app.db.migrations import ensure_schema_current
 from app.db.session import ping_database
 from app.infra.idempotency_store import RedisIdempotencyStore
 from app.infra.location_store import RedisLocationStore
@@ -160,6 +161,7 @@ def get_health_service(resources: ResourcesDep) -> HealthService:
         probes={
             "database": partial(ping_database, resources.engine),
             "redis": partial(ping_redis, resources.redis),
+            "migrations": partial(ensure_schema_current, resources.engine),
         },
         timeout_seconds=resources.settings.health_check_timeout_seconds,
     )

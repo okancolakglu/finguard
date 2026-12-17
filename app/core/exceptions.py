@@ -44,6 +44,25 @@ class PermissionDeniedError(DomainError):
     default_message = "You do not have permission to perform this action."
 
 
+class ServiceUnavailableError(DomainError):
+    code = "service_unavailable"
+    default_message = "The service is temporarily unavailable."
+
+    def __init__(self, retry_after_seconds: int, message: str | None = None) -> None:
+        super().__init__(message)
+        self.retry_after_seconds = retry_after_seconds
+
+
+class LockTimeoutError(ServiceUnavailableError):
+    code = "lock_timeout"
+    default_message = "The affected records are busy. Retry after the time in Retry-After."
+
+
+class StatementTimeoutError(ServiceUnavailableError):
+    code = "statement_timeout"
+    default_message = "The request took too long. Retry after the time in Retry-After."
+
+
 class TooManyRequestsError(DomainError):
     code = "too_many_requests"
     default_message = "Too many requests."

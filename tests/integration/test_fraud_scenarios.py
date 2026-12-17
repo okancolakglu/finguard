@@ -251,9 +251,10 @@ async def test_without_redis_the_location_rule_is_skipped_and_others_still_work(
     alice = await signed_in(client, "alice@finguard.io")
     source = await open_funded_account(client, resources, alice, "100")
     timeout = 0.2
-    # Per request: three Redis calls (idempotency lock, location signals, response cache),
-    # each at most two attempts of one timeout, plus one second of slack for the rest.
-    bound = 3 * 2 * timeout + 1
+    # Per request: five Redis calls (two rate-limit policies, idempotency lock, location
+    # signals, response cache), each at most two attempts of one timeout, plus one
+    # second of slack for the rest.
+    bound = 5 * 2 * timeout + 1
 
     responses, durations = [], []
     for _ in range(6):

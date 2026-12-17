@@ -49,6 +49,15 @@ class Settings(BaseSettings):
     postgres_db: str = "finguard"
     db_pool_size: int = Field(default=10, ge=1)
     db_max_overflow: int = Field(default=10, ge=0)
+    # Seconds to wait for a pooled connection before failing the request.
+    db_pool_timeout_seconds: float = Field(default=5.0, gt=0)
+    # Recycle connections periodically (load balancers and proxies drop idle ones).
+    db_pool_recycle_seconds: int = Field(default=1800, ge=60)
+    # Server-side limits per statement and per lock wait. A timed-out request gets
+    # 503 with Retry-After: DB_BUSY_RETRY_AFTER_SECONDS.
+    db_statement_timeout_ms: int = Field(default=5_000, ge=100)
+    db_lock_timeout_ms: int = Field(default=3_000, ge=50)
+    db_busy_retry_after_seconds: int = Field(default=1, ge=1)
 
     redis_host: str = "127.0.0.1"
     redis_port: int = Field(default=6379, ge=1, le=65535)

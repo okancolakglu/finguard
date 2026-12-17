@@ -40,7 +40,7 @@ get an acknowledgement within a few days.
 | Double spend, lost updates | `SELECT … FOR UPDATE` on both accounts in id order; balance checks under the lock; DB CHECK constraints (`balance >= 0`, `held_amount <= balance`) |
 | Retries moving money twice | Two-layer idempotency; the database unique constraint is the guarantee, Redis only the fast path; payload hash mismatch → 422 |
 | History tampering | Ledger and audit log are append-only, enforced by database triggers; reconciliation detects drift and is never auto-fixed |
-| Request floods | Per-user and per-IP sliding-window limits; body size limit |
+| Request floods, slow queries | Per-user and per-IP sliding-window limits; body size limit; statement and lock timeouts (503 + Retry-After); bounded connection pool |
 | IP spoofing | `X-Forwarded-For` only from configured trusted proxies, read from the right |
 | Leaking fraud internals | Scores and rule details only on ANALYST/ADMIN endpoints; customers see the final status |
 | Secrets in logs | Structured logging with redaction of password/token/authorization keys; log lines identify users by id, not by email; a test drives a full flow and asserts that no password, token or email appears in the log output |

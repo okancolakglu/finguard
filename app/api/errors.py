@@ -7,6 +7,7 @@ import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.exceptions import (
@@ -14,10 +15,14 @@ from app.core.exceptions import (
     BusinessRuleViolationError,
     ConflictError,
     DomainError,
+    LockTimeoutError,
     NotFoundError,
     PermissionDeniedError,
+    ServiceUnavailableError,
+    StatementTimeoutError,
     TooManyRequestsError,
 )
+from app.db.errors import LOCK_NOT_AVAILABLE, QUERY_CANCELED, sqlstate
 from app.middleware.request_context import REQUEST_ID_HEADER, get_request_id
 from app.schemas.error import ErrorBody, ErrorResponse
 
@@ -30,6 +35,11 @@ _STATUS_BY_CATEGORY: Final[dict[type[DomainError], int]] = {
     AuthenticationError: 401,
     PermissionDeniedError: 403,
     TooManyRequestsError: 429,
+    ServiceUnavailableError: 503,
+}
+_BUSY_BY_SQLSTATE: Final[dict[str, type[ServiceUnavailableError]]] = {
+    LOCK_NOT_AVAILABLE: LockTimeoutError,
+    QUERY_CANCELED: StatementTimeoutError,
 }
 _DEFAULT_DOMAIN_STATUS: Final = 400
 _CODE_BY_HTTP_STATUS: Final[dict[int, str]] = {
@@ -108,6 +118,19 @@ async def _handle_http_exception(request: Request, exc: StarletteHTTPException) 
     )
 
 
+async def _handle_database_error(request: Request, exc: DBAPIError) -> JSONResponse:
+    """Lock and statement timeouts are transient: 503 + Retry-After. Anything else is a bug.
+
+    The service already rolled back (and released the idempotency key) on its way out.
+    """
+    busy = _BUSY_BY_SQLSTATE.get(sqlstate(exc) or "")
+    if busy is None:
+        return await _handle_unexpected_error(request, exc)
+    logger.warning("database_busy", code=busy.code)
+    retry_after = request.app.state.settings.db_busy_retry_after_seconds
+    return await _handle_domain_error(request, busy(retry_after))
+
+
 async def _handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     # Runs in Starlette's outermost ServerErrorMiddleware, outside RequestContextMiddleware,
     # so the request ID must be attached explicitly here.
@@ -126,4 +149,5 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.exception_handler(DomainError)(_handle_domain_error)
     app.exception_handler(RequestValidationError)(_handle_validation_error)
     app.exception_handler(StarletteHTTPException)(_handle_http_exception)
+    app.exception_handler(DBAPIError)(_handle_database_error)
     app.exception_handler(Exception)(_handle_unexpected_error)
