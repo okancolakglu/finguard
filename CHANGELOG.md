@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-17
+
 ### Added
 
 - Web console (`web/`): React 18, TypeScript, Vite, TanStack Query and Tailwind, served
@@ -30,6 +32,9 @@ All notable changes to this project are documented here. The format follows
   the subnet and address are set in `.env`), so per-IP limits and the login lockout
   follow the real client. Run `docker compose down` once before upgrading an existing
   stack (volumes are kept).
+- `bandit` scans `scripts/` as well as `app/`.
+- The README has a troubleshooting list (overlapping address pools, the network
+  upgrade, ports in use).
 
 ## [1.0.0] - 2026-12-17
 
