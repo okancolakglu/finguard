@@ -4,6 +4,31 @@ version = "1.0.0"
 description = "Secure payment-processing and real-time fraud-detection REST API."
 readme = "README.md"
 requires-python = "==3.12.*"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Okan Çolakoğlu", email = "369770325+okancolakglu@users.noreply.github.com" }]
+keywords = [
+    "fastapi",
+    "payments",
+    "fraud-detection",
+    "double-entry",
+    "ledger",
+    "idempotency",
+    "postgresql",
+    "redis",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business :: Financial",
+    "Typing :: Typed",
+]
 dependencies = [
     "alembic>=1.14",
     "anyio>=3.4",
@@ -22,6 +47,12 @@ dependencies = [
     "structlog>=24.4",
     "uvicorn[standard]>=0.34",
 ]
+
+[project.urls]
+Homepage = "https://github.com/okancolakglu/finguard"
+Repository = "https://github.com/okancolakglu/finguard"
+Issues = "https://github.com/okancolakglu/finguard/issues"
+Changelog = "https://github.com/okancolakglu/finguard/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
