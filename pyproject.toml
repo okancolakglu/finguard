@@ -52,7 +52,8 @@ known-first-party = ["app", "tests"]
 known-third-party = ["alembic"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106", "PLR2004"]
+# Test parameters are pytest fixtures, so their count says nothing about design.
+"tests/**" = ["S101", "S105", "S106", "PLR2004", "PLR0913", "PLR0917"]
 
 # ---------------------------------------------------------------- mypy
 [tool.mypy]

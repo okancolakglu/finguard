@@ -92,3 +92,17 @@ async def test_verify_account_only_reports_that_account(resources: AppResources)
 
     assert healthy_result == unknown_result == []
     assert [d.kind for d in broken_result] == [DiscrepancyKind.BALANCE_MISMATCH]
+
+
+async def test_detects_a_hold_without_a_flagged_transfer(resources: AppResources) -> None:
+    _, account_id = await create_customer_account(resources)
+    await credit_from_treasury(resources, account_id, "10")
+    await _corrupt(resources, "UPDATE accounts SET held_amount = 3 WHERE id = :id", id=account_id)
+
+    [discrepancy] = await verify_ledger(resources)
+
+    assert (discrepancy.kind, discrepancy.subject_id) == (
+        DiscrepancyKind.HELD_MISMATCH,
+        account_id,
+    )
+    assert (discrepancy.expected, discrepancy.actual) == (Decimal(0), Decimal("3.0000"))

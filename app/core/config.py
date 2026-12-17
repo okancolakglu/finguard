@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     redis_port: int = Field(default=6379, ge=1, le=65535)
     redis_db: int = Field(default=0, ge=0, le=15)
     redis_password: SecretStr | None = None
+    # Per-command timeout: a hung Redis must not stall requests (idempotency degrades to DB).
+    redis_socket_timeout_seconds: float = Field(default=1.0, gt=0)
 
     health_check_timeout_seconds: float = Field(default=2.0, gt=0)
 
@@ -57,6 +59,13 @@ class Settings(BaseSettings):
 
     # Upper bound for a single admin deposit (simulated top-up), in account currency.
     max_deposit_amount: Decimal = Field(default=Decimal(1_000_000), gt=0, decimal_places=4)
+    # Upper bound for a single customer transfer, in account currency.
+    max_transfer_amount: Decimal = Field(default=Decimal(100_000), gt=0, decimal_places=4)
+
+    # Idempotency (ADR-0013): in-flight lock, completed-response cache, 409 Retry-After.
+    idempotency_lock_ttl_seconds: int = Field(default=60, ge=1)
+    idempotency_response_ttl_seconds: int = Field(default=86_400, ge=60)
+    idempotency_retry_after_seconds: int = Field(default=1, ge=1)
 
     fraud_flag_threshold: int = Field(default=40, ge=0, le=100)
     fraud_reject_threshold: int = Field(default=80, ge=0, le=100)

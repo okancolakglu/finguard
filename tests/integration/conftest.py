@@ -9,7 +9,7 @@ and Redis is flushed. Truncation (instead of rolling back a wrapping transaction
 services commit for real, which the concurrency tests depend on.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -19,10 +19,12 @@ from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
+from app.api.deps import get_fraud_evaluator
 from app.core.config import Settings
 from app.core.resources import AppResources
 from app.db.base import Base
 from app.main import create_app
+from app.services.fraud.base import FraudAssessment, FraudContext, FraudEvaluator
 from tests.integration.helpers import verify_ledger
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,9 +32,12 @@ ENV_TEST_FILE = ROOT / ".env.test"
 
 
 @asynccontextmanager
-async def app_client(settings: Settings) -> AsyncIterator[AsyncClient]:
+async def app_client(
+    settings: Settings, overrides: dict[Callable[..., object], Callable[..., object]] | None = None
+) -> AsyncIterator[AsyncClient]:
     """HTTP client for an app built from ``settings``, with its lifespan running."""
     app = create_app(settings)
+    app.dependency_overrides.update(overrides or {})
     async with (
         app.router.lifespan_context(app),
         AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client,
@@ -82,11 +87,29 @@ async def healthy_ledger(resources: AppResources) -> AsyncIterator[None]:
     assert await verify_ledger(resources) == []
 
 
+class ScriptedFraudEvaluator:
+    """Returns ``score`` for every transfer; tests set it to drive FLAGGED/REJECTED."""
+
+    def __init__(self) -> None:
+        self.score = 0
+        self.seen: list[FraudContext] = []
+
+    async def evaluate(self, context: FraudContext) -> FraudAssessment:
+        self.seen.append(context)
+        return FraudAssessment(score=self.score)
+
+
+@pytest.fixture
+def fraud() -> ScriptedFraudEvaluator:
+    return ScriptedFraudEvaluator()
+
+
 @pytest.fixture
 async def client(
-    integration_settings: Settings, resources: AppResources
+    integration_settings: Settings, resources: AppResources, fraud: ScriptedFraudEvaluator
 ) -> AsyncIterator[AsyncClient]:
     # Depends on `resources` so the database is reset after every test using the API.
     del resources
-    async with app_client(integration_settings) as client:
+    evaluator: FraudEvaluator = fraud
+    async with app_client(integration_settings, {get_fraud_evaluator: lambda: evaluator}) as client:
         yield client

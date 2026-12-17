@@ -71,10 +71,18 @@ def _describe_validation_error(exc: RequestValidationError) -> str:
 
 
 async def _handle_domain_error(request: Request, exc: DomainError) -> JSONResponse:
-    # RFC 6750: a 401 must tell the client which auth scheme to use.
-    headers = {"WWW-Authenticate": "Bearer"} if isinstance(exc, AuthenticationError) else None
+    headers: dict[str, str] = {}
+    if isinstance(exc, AuthenticationError):
+        # RFC 6750: a 401 must tell the client which auth scheme to use.
+        headers["WWW-Authenticate"] = "Bearer"
+    if exc.retry_after_seconds is not None:
+        headers["Retry-After"] = str(exc.retry_after_seconds)
     return error_response(
-        request, status_code=status_for(exc), code=exc.code, message=exc.message, headers=headers
+        request,
+        status_code=status_for(exc),
+        code=exc.code,
+        message=exc.message,
+        headers=headers or None,
     )
 
 

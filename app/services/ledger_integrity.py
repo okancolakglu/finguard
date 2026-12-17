@@ -21,6 +21,8 @@ class DiscrepancyKind(StrEnum):
     UNBALANCED_TRANSACTION = "UNBALANCED_TRANSACTION"
     # balance_after is not the running sum, or entry_seq has a gap
     BROKEN_CHAIN = "BROKEN_CHAIN"
+    # held_amount != sum of the account's FLAGGED transfers awaiting review
+    HELD_MISMATCH = "HELD_MISMATCH"
     # the sum of all balances (treasury included) is not zero
     GLOBAL_SUM_NONZERO = "GLOBAL_SUM_NONZERO"
 
@@ -64,4 +66,5 @@ class LedgerIntegrityService:
                 await ledger.unbalanced_transactions(account_id),
             ),
             *_from(DiscrepancyKind.BROKEN_CHAIN, await ledger.broken_chain_entries(account_id)),
+            *_from(DiscrepancyKind.HELD_MISMATCH, await ledger.held_mismatches(account_id)),
         ]

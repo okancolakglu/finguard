@@ -11,6 +11,8 @@ from typing import ClassVar
 class DomainError(Exception):
     code: ClassVar[str] = "domain_error"
     default_message: ClassVar[str] = "The request could not be processed."
+    # Set when the client should retry later (the API layer sends Retry-After).
+    retry_after_seconds: int | None = None
 
     def __init__(self, message: str | None = None) -> None:
         self.message = message or self.default_message
@@ -108,6 +110,53 @@ class AmountLimitExceededError(BusinessRuleViolationError):
 class CurrencyMismatchError(BusinessRuleViolationError):
     code = "currency_mismatch"
     default_message = "All accounts of a money movement must use the transaction currency."
+
+
+# ---------------------------------------------------------------- transfers
+
+
+class InsufficientFundsError(BusinessRuleViolationError):
+    code = "insufficient_funds"
+    default_message = "The available balance of the source account is too low."
+
+
+class SameAccountTransferError(BusinessRuleViolationError):
+    code = "same_account_transfer"
+    default_message = "Source and destination accounts must differ."
+
+
+class TransferNotFoundError(NotFoundError):
+    code = "transfer_not_found"
+    default_message = "Transfer not found."
+
+
+class TransactionNotFlaggedError(ConflictError):
+    code = "transaction_not_flagged"
+    default_message = "Only a FLAGGED transaction awaiting review can be settled or released."
+
+
+# ---------------------------------------------------------------- idempotency
+
+
+class IdempotencyKeyInUseError(ConflictError):
+    code = "idempotency_key_in_use"
+    default_message = "A request with this Idempotency-Key is still being processed."
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        super().__init__()
+        self.retry_after_seconds = retry_after_seconds
+
+
+class IdempotencyKeyReusedError(BusinessRuleViolationError):
+    code = "idempotency_key_reused"
+    default_message = "This Idempotency-Key was already used with a different request payload."
+
+
+class DuplicateIdempotencyKeyError(ConflictError):
+    """Raised by the repository when the DB unique constraint fires (handled internally)."""
+
+    code = "duplicate_idempotency_key"
+    default_message = "A transaction with this Idempotency-Key already exists."
 
 
 # ---------------------------------------------------------------- pagination

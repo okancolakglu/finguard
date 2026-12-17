@@ -11,8 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.types import MONEY
 from app.models.account import Account
-from app.models.enums import LedgerDirection
+from app.models.enums import LedgerDirection, TransactionStatus
 from app.models.ledger_entry import LedgerEntry
+from app.models.transaction import Transaction
 
 
 def _signed_amount() -> ColumnElement[Decimal]:
@@ -112,6 +113,24 @@ class LedgerRepository:
         query = select(sub.c.id, sub.c.running, sub.c.balance_after).where(
             or_(sub.c.balance_after != sub.c.running, sub.c.entry_seq != sub.c.position)
         )
+        return await self._mismatches(query)
+
+    async def held_mismatches(self, account_id: uuid.UUID | None = None) -> list[Mismatch]:
+        """Accounts whose held_amount differs from the sum of their FLAGGED (held) transfers."""
+        held = (
+            select(Transaction.source_account_id, func.sum(Transaction.amount).label("held"))
+            .where(Transaction.status == TransactionStatus.FLAGGED)
+            .group_by(Transaction.source_account_id)
+            .subquery()
+        )
+        expected = func.coalesce(held.c.held, 0)
+        query = (
+            select(Account.id, expected, Account.held_amount)
+            .outerjoin(held, held.c.source_account_id == Account.id)
+            .where(Account.held_amount != expected)
+        )
+        if account_id is not None:
+            query = query.where(Account.id == account_id)
         return await self._mismatches(query)
 
     async def _mismatches(self, query: Select[uuid.UUID, Any, Any]) -> list[Mismatch]:

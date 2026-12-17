@@ -28,3 +28,10 @@ class UnitOfWork:
 
     async def commit(self) -> None:
         await self._session.commit()
+
+    async def rollback(self) -> None:
+        """Discard the current transaction so the session can start a fresh one.
+
+        Expires every loaded instance: read what you still need (ids) beforehand.
+        """
+        await self._session.rollback()

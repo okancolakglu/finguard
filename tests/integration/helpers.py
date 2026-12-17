@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 from sqlalchemy import text
 
 from app.core.resources import AppResources
@@ -101,6 +101,63 @@ async def create_customer_account(
         session.add(account)
         await session.commit()
         return user.id, account.id
+
+
+async def open_funded_account(
+    client: AsyncClient,
+    resources: AppResources,
+    owner: LoggedInUser,
+    amount: str,
+    currency: str = "TRY",
+) -> uuid.UUID:
+    """Open an account through the API for ``owner`` and fund it from the treasury."""
+    response = await client.post(
+        "/api/v1/accounts", json={"currency": currency}, headers=owner.headers
+    )
+    assert response.status_code == 201, response.text
+    account_id = uuid.UUID(response.json()["id"])
+    if Decimal(amount) > 0:
+        await credit_from_treasury(resources, account_id, amount)
+    return account_id
+
+
+async def post_transfer(
+    client: AsyncClient,
+    sender: LoggedInUser,
+    source: uuid.UUID,
+    destination: uuid.UUID,
+    amount: str,
+    key: str | None = None,
+    headers: dict[str, str] | None = None,
+) -> Response:
+    return await client.post(
+        "/api/v1/transfers",
+        json={
+            "source_account_id": str(source),
+            "destination_account_id": str(destination),
+            "amount": amount,
+        },
+        headers={
+            **sender.headers,
+            "Idempotency-Key": key or f"key-{uuid.uuid4()}",
+            **(headers or {}),
+        },
+    )
+
+
+async def balances(resources: AppResources, *account_ids: uuid.UUID) -> list[Decimal]:
+    async with resources.engine.connect() as connection:
+        rows = await connection.execute(
+            text("SELECT id, balance FROM accounts WHERE id = ANY(:ids)"),
+            {"ids": list(account_ids)},
+        )
+        by_id = {row[0]: row[1] for row in rows.all()}
+    return [by_id[account_id] for account_id in account_ids]
+
+
+async def scalar(resources: AppResources, sql: str, **params: object) -> Any:
+    async with resources.engine.connect() as connection:
+        return (await connection.execute(text(sql), params)).scalar_one()
 
 
 async def verify_ledger(resources: AppResources) -> list[Discrepancy]:
