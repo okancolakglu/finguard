@@ -50,9 +50,9 @@ export function Landing() {
             </li>
           ))}
         </ul>
-        {/* It scrolls sideways on narrow screens, so keyboards must be able to reach it. */}
-        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
         <pre
+          // It scrolls sideways on narrow screens, so keyboards must be able to reach it.
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
           aria-label="Example: the same request twice"
           className="mt-6 overflow-x-auto rounded-card bg-code-bg p-5 font-mono text-small leading-6 text-code-ink"
