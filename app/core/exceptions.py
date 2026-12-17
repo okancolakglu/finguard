@@ -44,6 +44,20 @@ class PermissionDeniedError(DomainError):
     default_message = "You do not have permission to perform this action."
 
 
+class TooManyRequestsError(DomainError):
+    code = "too_many_requests"
+    default_message = "Too many requests."
+
+    def __init__(self, retry_after_seconds: int, message: str | None = None) -> None:
+        super().__init__(message)
+        self.retry_after_seconds = retry_after_seconds
+
+
+class RateLimitExceededError(TooManyRequestsError):
+    code = "rate_limit_exceeded"
+    default_message = "Too many requests. Retry after the number of seconds in Retry-After."
+
+
 # ---------------------------------------------------------------- authentication
 
 

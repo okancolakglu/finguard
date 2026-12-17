@@ -1,15 +1,17 @@
 import uuid
-from ipaddress import IPv4Address, IPv6Address, ip_address
 from typing import Annotated, Final
 
 from fastapi import APIRouter, Depends, Header, Query, Request, status
 from fastapi.responses import JSONResponse
 
+from app.api.client_ip import client_ip
 from app.api.deps import CurrentUser, TransferServiceDep
+from app.api.rate_limit import limit_per_user
 from app.api.v1.responses import error_responses
 from app.models.enums import TransactionStatus
 from app.schemas.pagination import TimeKey, decode_time_cursor, encode_time_cursor
 from app.schemas.transfer import TransferPageResponse, TransferRequest, TransferResponse
+from app.services.rate_limit import RateLimitPolicy
 from app.services.transfers import ClientContext, TransferCommand
 
 router = APIRouter(prefix="/transfers", tags=["transfers"])
@@ -36,22 +38,12 @@ DeviceId = Annotated[
 ]
 
 
-def _client_ip(request: Request) -> IPv4Address | IPv6Address | None:
-    # Behind a reverse proxy, run uvicorn with --proxy-headers so this is the real client.
-    if request.client is None:
-        return None
-    try:
-        return ip_address(request.client.host)
-    except ValueError:
-        return None
-
-
 def client_context(
     request: Request, location: ClientLocation = None, device_id: DeviceId = None
 ) -> ClientContext:
     """Fraud signals about the caller; not part of the idempotency fingerprint."""
     return ClientContext(
-        location_country=location, ip_address=_client_ip(request), device_id=device_id
+        location_country=location, ip_address=client_ip(request), device_id=device_id
     )
 
 
@@ -60,7 +52,8 @@ def client_context(
     status_code=status.HTTP_201_CREATED,
     response_model=TransferResponse,
     summary="Transfer money between accounts (idempotent)",
-    responses=error_responses(401, 404, 409, 422),
+    responses=error_responses(401, 404, 409, 422, 429),
+    dependencies=[Depends(limit_per_user(RateLimitPolicy.TRANSFER))],
 )
 async def create_transfer(
     body: TransferRequest,

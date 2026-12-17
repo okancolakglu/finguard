@@ -1,10 +1,12 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 
 from app.api.deps import AuthServiceDep
+from app.api.rate_limit import limit_per_ip
 from app.api.v1.responses import error_responses
 from app.schemas.auth import LoginRequest, RefreshRequest, RegisterRequest, TokenResponse
 from app.schemas.user import UserResponse
 from app.services.auth import IssuedTokens
+from app.services.rate_limit import RateLimitPolicy
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -27,7 +29,11 @@ async def register(body: RegisterRequest, service: AuthServiceDep) -> UserRespon
     return UserResponse.model_validate(user)
 
 
-@router.post("/login", responses=error_responses(401, 422))
+@router.post(
+    "/login",
+    responses=error_responses(401, 422, 429),
+    dependencies=[Depends(limit_per_ip(RateLimitPolicy.LOGIN))],
+)
 async def login(body: LoginRequest, service: AuthServiceDep) -> TokenResponse:
     return _token_response(await service.login(body.email, body.password))
 

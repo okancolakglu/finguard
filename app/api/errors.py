@@ -16,6 +16,7 @@ from app.core.exceptions import (
     DomainError,
     NotFoundError,
     PermissionDeniedError,
+    TooManyRequestsError,
 )
 from app.middleware.request_context import REQUEST_ID_HEADER, get_request_id
 from app.schemas.error import ErrorBody, ErrorResponse
@@ -28,6 +29,7 @@ _STATUS_BY_CATEGORY: Final[dict[type[DomainError], int]] = {
     BusinessRuleViolationError: 422,
     AuthenticationError: 401,
     PermissionDeniedError: 403,
+    TooManyRequestsError: 429,
 }
 _DEFAULT_DOMAIN_STATUS: Final = 400
 _CODE_BY_HTTP_STATUS: Final[dict[int, str]] = {

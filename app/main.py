@@ -10,6 +10,7 @@ from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.core.resources import AppResources
+from app.middleware.rate_limit_headers import RateLimitHeadersMiddleware
 from app.middleware.request_context import RequestContextMiddleware
 
 
@@ -40,6 +41,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
 
     register_exception_handlers(app)
-    app.add_middleware(RequestContextMiddleware)
+    app.add_middleware(RateLimitHeadersMiddleware)
+    app.add_middleware(RequestContextMiddleware)  # added last = outermost
     app.include_router(api_router)
     return app

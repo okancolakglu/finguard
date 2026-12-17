@@ -67,6 +67,17 @@ class Settings(BaseSettings):
     idempotency_response_ttl_seconds: int = Field(default=86_400, ge=60)
     idempotency_retry_after_seconds: int = Field(default=1, ge=1)
 
+    # Sliding-window rate limits (ADR-0020). API/TRANSFER are per user, AUTH/LOGIN per IP.
+    rate_limit_enabled: bool = True
+    rate_limit_api_limit: int = Field(default=120, ge=1)
+    rate_limit_api_window_seconds: int = Field(default=60, ge=1)
+    rate_limit_transfer_limit: int = Field(default=20, ge=1)
+    rate_limit_transfer_window_seconds: int = Field(default=60, ge=1)
+    rate_limit_auth_limit: int = Field(default=30, ge=1)
+    rate_limit_auth_window_seconds: int = Field(default=60, ge=1)
+    rate_limit_login_limit: int = Field(default=10, ge=1)
+    rate_limit_login_window_seconds: int = Field(default=60, ge=1)
+
     fraud_flag_threshold: int = Field(default=40, ge=0, le=100)
     fraud_reject_threshold: int = Field(default=80, ge=0, le=100)
 

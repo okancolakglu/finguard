@@ -24,3 +24,4 @@ New ADRs are appended with the next number; superseded ones are marked, never de
 | 0017 | [Collect fraud signals before taking row locks](0017-fraud-signals-before-locks.md) | Accepted |
 | 0018 | [Hold and review for suspicious transfers](0018-hold-and-review.md) | Accepted |
 | 0019 | [Four-eyes principle for fraud reviews](0019-four-eyes-review.md) | Accepted |
+| 0020 | [Sliding-window rate limiting before idempotency](0020-rate-limiting.md) | Accepted |

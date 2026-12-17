@@ -134,10 +134,13 @@ class LockWatch:
 
     def __init__(self) -> None:
         self.events: list[str] = []
+        self.redis_commands: list[str] = []
 
     def wrap(self, label: str, original: Callable[..., Awaitable[Any]]) -> Callable[..., Any]:
         async def recorded(*args: Any, **kwargs: Any) -> Any:
             self.events.append(label)
+            if label == "redis" and len(args) > 1 and isinstance(args[1], str):
+                self.redis_commands.append(args[1].upper())
             return await original(*args, **kwargs)
 
         return recorded
@@ -193,4 +196,6 @@ async def test_no_redis_call_happens_while_account_rows_are_locked(
 
     assert watch.events.count("lock") >= 6
     assert watch.events.count("redis") >= 10
+    # Rate limiting (EVALSHA), idempotency (SET) and location signals (pipeline) all ran.
+    assert {"EVALSHA", "SET"} <= set(watch.redis_commands)
     assert watch.redis_calls_under_lock() == [], watch.events
