@@ -70,6 +70,29 @@ class Settings(BaseSettings):
     fraud_flag_threshold: int = Field(default=40, ge=0, le=100)
     fraud_reject_threshold: int = Field(default=80, ge=0, le=100)
 
+    # Fraud rules (ADR-0015). Each rule: on/off switch, parameters, weight (score if hit).
+    # Defaults: one hit lands in FLAGGED (40-79), any two reach REJECTED (>= 80).
+    fraud_velocity_enabled: bool = True
+    fraud_velocity_max_transfers: int = Field(default=5, ge=1)
+    fraud_velocity_window_seconds: int = Field(default=300, ge=1)
+    fraud_velocity_weight: int = Field(default=45, ge=0, le=100)
+
+    fraud_location_enabled: bool = True
+    fraud_location_max_distinct: int = Field(default=3, ge=1)
+    fraud_location_window_seconds: int = Field(default=300, ge=1)
+    fraud_location_weight: int = Field(default=50, ge=0, le=100)
+
+    fraud_amount_enabled: bool = True
+    fraud_amount_multiplier: Decimal = Field(default=Decimal(5), gt=1)
+    fraud_amount_min_history: int = Field(default=5, ge=1)
+    fraud_amount_zscore_min_history: int = Field(default=10, ge=2)
+    fraud_amount_zscore_threshold: Decimal = Field(default=Decimal(3), gt=0)
+    fraud_amount_weight: int = Field(default=45, ge=0, le=100)
+
+    fraud_new_recipient_enabled: bool = True
+    fraud_new_recipient_threshold: Decimal = Field(default=Decimal(5000), gt=0)
+    fraud_new_recipient_weight: int = Field(default=40, ge=0, le=100)
+
     @model_validator(mode="after")
     def _check_fraud_thresholds(self) -> Self:
         if self.fraud_flag_threshold >= self.fraud_reject_threshold:

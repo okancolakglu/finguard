@@ -19,12 +19,20 @@ from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
-from app.api.deps import get_fraud_evaluator
+from app.api.deps import get_clock, get_fraud_evaluator
 from app.core.config import Settings
 from app.core.resources import AppResources
 from app.db.base import Base
 from app.main import create_app
-from app.services.fraud.base import FraudAssessment, FraudContext, FraudEvaluator
+from app.services.fraud.base import (
+    FraudContext,
+    FraudDecision,
+    FraudEvaluator,
+    RuleResult,
+    decide,
+)
+from app.services.fraud.registry import build_fraud_engine
+from tests.fakes import FakeClock
 from tests.integration.helpers import verify_ledger
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -88,28 +96,51 @@ async def healthy_ledger(resources: AppResources) -> AsyncIterator[None]:
 
 
 class ScriptedFraudEvaluator:
-    """Returns ``score`` for every transfer; tests set it to drive FLAGGED/REJECTED."""
+    """Fraud evaluator for API tests.
 
-    def __init__(self) -> None:
-        self.score = 0
+    ``score`` set (default 0): every transfer gets that score and no rule results, so
+    transfer-mechanics tests are not influenced by the rules. ``score = None``: the real
+    rule engine decides (fraud scenario tests).
+    """
+
+    def __init__(self, settings: Settings) -> None:
+        self.score: int | None = 0
         self.seen: list[FraudContext] = []
+        self._settings = settings
+        self._engine = build_fraud_engine(settings)
 
-    async def evaluate(self, context: FraudContext) -> FraudAssessment:
+    async def evaluate(self, context: FraudContext) -> FraudDecision:
         self.seen.append(context)
-        return FraudAssessment(score=self.score)
+        if self.score is None:
+            return await self._engine.evaluate(context)
+        # One synthetic rule result, so FLAGGED/REJECTED transfers get an alert row.
+        result = RuleResult("SCRIPTED", triggered=self.score > 0, score=self.score)
+        return FraudDecision(self.score, decide(self.score, self._settings), (result,))
 
 
 @pytest.fixture
-def fraud() -> ScriptedFraudEvaluator:
-    return ScriptedFraudEvaluator()
+def fraud(integration_settings: Settings) -> ScriptedFraudEvaluator:
+    return ScriptedFraudEvaluator(integration_settings)
+
+
+@pytest.fixture
+def clock() -> FakeClock:
+    return FakeClock()
 
 
 @pytest.fixture
 async def client(
-    integration_settings: Settings, resources: AppResources, fraud: ScriptedFraudEvaluator
+    integration_settings: Settings,
+    resources: AppResources,
+    fraud: ScriptedFraudEvaluator,
+    clock: FakeClock,
 ) -> AsyncIterator[AsyncClient]:
     # Depends on `resources` so the database is reset after every test using the API.
     del resources
     evaluator: FraudEvaluator = fraud
-    async with app_client(integration_settings, {get_fraud_evaluator: lambda: evaluator}) as client:
+    overrides: dict[Callable[..., object], Callable[..., object]] = {
+        get_fraud_evaluator: lambda: evaluator,
+        get_clock: lambda: clock,
+    }
+    async with app_client(integration_settings, overrides) as client:
         yield client

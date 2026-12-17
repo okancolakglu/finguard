@@ -37,6 +37,20 @@ class TransactionStatus(StrEnum):
     FAILED = "FAILED"
 
 
+class FraudOutcome(StrEnum):
+    """The fraud engine's verdict at creation time; never changes afterwards."""
+
+    APPROVED = "APPROVED"  # money moved at once
+    FLAGGED = "FLAGGED"  # funds held until an analyst decides
+    REJECTED = "REJECTED"  # nothing moved
+
+
+class AlertReviewStatus(StrEnum):
+    OPEN = "OPEN"
+    CONFIRMED = "CONFIRMED"  # analyst rejected the transfer: real fraud
+    DISMISSED = "DISMISSED"  # analyst approved the transfer: false positive
+
+
 class LedgerDirection(StrEnum):
     DEBIT = "DEBIT"  # decreases the account balance
     CREDIT = "CREDIT"  # increases the account balance

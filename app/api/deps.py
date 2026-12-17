@@ -7,12 +7,14 @@ from typing import Annotated
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.core.clock import Clock, system_clock
 from app.core.config import Settings
 from app.core.exceptions import InvalidTokenError, PermissionDeniedError
 from app.core.resources import AppResources
 from app.core.security import decode_access_token
 from app.db.session import ping_database
 from app.infra.idempotency_store import RedisIdempotencyStore
+from app.infra.location_store import RedisLocationStore
 from app.infra.redis import ping_redis
 from app.models.enums import Role
 from app.models.user import User
@@ -22,11 +24,12 @@ from app.services.accounts import AccountService
 from app.services.auth import AuthService
 from app.services.deposit import DepositService
 from app.services.fraud.base import FraudEvaluator
-from app.services.fraud.stub import ApproveAllEvaluator
+from app.services.fraud.registry import build_fraud_engine
+from app.services.fraud.signals import LocationSignalCollector
 from app.services.health import HealthService
 from app.services.idempotency import IdempotencyGuard
 from app.services.ledger_integrity import LedgerIntegrityService
-from app.services.transfers import TransferService
+from app.services.transfers import TransferPorts, TransferService
 from app.services.users import UserService
 
 # auto_error=False: a missing header goes through our error envelope, not FastAPI's 403.
@@ -113,22 +116,35 @@ def get_ledger_integrity_service(uow: UowDep) -> LedgerIntegrityService:
     return LedgerIntegrityService(uow)
 
 
-def get_fraud_evaluator() -> FraudEvaluator:
-    # A stub until the rule engine is wired in; tests override this dependency.
-    return ApproveAllEvaluator()
+def get_clock() -> Clock:
+    return system_clock  # tests override this to control fraud time windows
+
+
+ClockDep = Annotated[Clock, Depends(get_clock)]
+
+
+def get_fraud_evaluator(settings: SettingsDep) -> FraudEvaluator:
+    return build_fraud_engine(settings)
+
+
+def get_location_signals(resources: ResourcesDep) -> LocationSignalCollector:
+    return LocationSignalCollector(RedisLocationStore(resources.redis), resources.settings)
 
 
 def get_idempotency_guard(resources: ResourcesDep) -> IdempotencyGuard:
     return IdempotencyGuard(RedisIdempotencyStore(resources.redis), resources.settings)
 
 
-def get_transfer_service(
+def get_transfer_service(  # noqa: PLR0913, PLR0917 - wiring only: one argument per collaborator
     uow: UowDep,
     settings: SettingsDep,
     fraud: Annotated[FraudEvaluator, Depends(get_fraud_evaluator)],
+    signals: Annotated[LocationSignalCollector, Depends(get_location_signals)],
     guard: Annotated[IdempotencyGuard, Depends(get_idempotency_guard)],
+    clock: ClockDep,
 ) -> TransferService:
-    return TransferService(uow, settings, fraud, guard, render=render_transfer)
+    ports = TransferPorts(fraud, signals, guard, render=render_transfer, clock=clock)
+    return TransferService(uow, settings, ports)
 
 
 def get_health_service(resources: ResourcesDep) -> HealthService:

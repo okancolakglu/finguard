@@ -17,12 +17,12 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import INET, JSON
+from sqlalchemy.dialects.postgresql import INET, JSON, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, UUIDPrimaryKeyMixin, utcnow
 from app.db.types import MONEY
-from app.models.enums import TransactionStatus, TransactionType
+from app.models.enums import FraudOutcome, TransactionStatus, TransactionType
 
 
 class Transaction(UUIDPrimaryKeyMixin, Base):
@@ -52,6 +52,12 @@ class Transaction(UUIDPrimaryKeyMixin, Base):
         Index("ix_transactions_source_account_id_created_at", "source_account_id", "created_at"),
         # Keyset pagination of "my transfers": (created_at, id) is a total order.
         Index("ix_transactions_initiated_by_created_at", "initiated_by", "created_at", "id"),
+        # Serves the new-recipient rule: has this user ever paid this account before?
+        Index(
+            "ix_transactions_initiated_by_destination_account_id",
+            "initiated_by",
+            "destination_account_id",
+        ),
     )
 
     type: Mapped[TransactionType] = mapped_column(Enum(TransactionType, name="transaction_type"))
@@ -81,6 +87,12 @@ class Transaction(UUIDPrimaryKeyMixin, Base):
     response_body: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
     fraud_score: Mapped[int] = mapped_column(SmallInteger, default=0, server_default=text("0"))
+    # The engine's verdict when the transfer was created (status may change on review).
+    fraud_decision: Mapped[FraudOutcome | None] = mapped_column(
+        Enum(FraudOutcome, name="fraud_outcome")
+    )
+    # Every rule result, including rules that did not fire or failed (staff-only view).
+    fraud_evaluation: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     failure_reason: Mapped[str | None] = mapped_column(String(64))
     location_country: Mapped[str | None] = mapped_column(CHAR(2))
     ip_address: Mapped[IPv4Address | IPv6Address | None] = mapped_column(INET)

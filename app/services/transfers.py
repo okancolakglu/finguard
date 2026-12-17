@@ -1,4 +1,4 @@
-"""Customer transfers: idempotent, race-safe, fraud-scored (ADR-0013, ADR-0014)."""
+"""Customer transfers: idempotent, race-safe, fraud-scored (ADR-0013, 0014, 0015, 0017)."""
 
 import uuid
 from collections.abc import Callable, Sequence
@@ -10,6 +10,7 @@ from typing import Any, Final
 
 import structlog
 
+from app.core.clock import Clock
 from app.core.config import Settings
 from app.core.exceptions import (
     AccountNotActiveError,
@@ -22,13 +23,27 @@ from app.core.exceptions import (
     TransferNotFoundError,
 )
 from app.core.money import format_money
-from app.db.base import utcnow
 from app.models.account import Account
-from app.models.enums import AccountStatus, Role, TransactionStatus, TransactionType
+from app.models.enums import (
+    AccountStatus,
+    FraudOutcome,
+    Role,
+    TransactionStatus,
+    TransactionType,
+)
+from app.models.fraud_alert import FraudAlert
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.repositories.unit_of_work import UnitOfWork
-from app.services.fraud.base import FraudContext, FraudDecision, FraudEvaluator, decide
+from app.services.fraud.base import (
+    DraftTransfer,
+    FraudContext,
+    FraudDecision,
+    FraudEvaluator,
+    LocationSignals,
+)
+from app.services.fraud.signals import LocationSignalCollector
+from app.services.fraud.stats import record_completed_amount, snapshot_of
 from app.services.idempotency import IdempotencyGuard, StoredResponse, request_fingerprint
 from app.services.ledger import ensure_same_currency, post_double_entry
 
@@ -40,9 +55,9 @@ TRANSFER_CREATED: Final = 201
 FRAUD_REJECTED: Final = "FRAUD_REJECTED"
 _STAFF_ROLES: Final = frozenset({Role.ANALYST, Role.ADMIN})
 _STATUS_BY_DECISION: Final = {
-    FraudDecision.APPROVED: TransactionStatus.COMPLETED,
-    FraudDecision.FLAGGED: TransactionStatus.FLAGGED,
-    FraudDecision.REJECTED: TransactionStatus.REJECTED,
+    FraudOutcome.APPROVED: TransactionStatus.COMPLETED,
+    FraudOutcome.FLAGGED: TransactionStatus.FLAGGED,
+    FraudOutcome.REJECTED: TransactionStatus.REJECTED,
 }
 
 TransferRenderer = Callable[[Transaction], dict[str, Any]]
@@ -79,9 +94,26 @@ class TransferCommand:
 
 
 @dataclass(frozen=True, slots=True)
-class _Verdict:
-    score: int
-    decision: FraudDecision
+class TransferPorts:
+    """Collaborators of the transfer use case, injected by the API layer."""
+
+    fraud: FraudEvaluator
+    signals: LocationSignalCollector
+    guard: IdempotencyGuard
+    render: TransferRenderer
+    clock: Clock
+
+
+@dataclass(frozen=True, slots=True)
+class _Attempt:
+    """One first execution of a request: who, what, when, and the pre-lock signals."""
+
+    actor_id: uuid.UUID
+    actor_role: Role
+    command: TransferCommand
+    request_hash: str
+    now: datetime
+    location: LocationSignals
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,30 +129,25 @@ class TransferPage:
 
 
 class TransferService:
-    def __init__(
-        self,
-        uow: UnitOfWork,
-        settings: Settings,
-        fraud: FraudEvaluator,
-        guard: IdempotencyGuard,
-        render: TransferRenderer,
-    ) -> None:
+    def __init__(self, uow: UnitOfWork, settings: Settings, ports: TransferPorts) -> None:
         self._uow = uow
         self._settings = settings
-        self._fraud = fraud
-        self._guard = guard
-        self._render = render
+        self._fraud = ports.fraud
+        self._signals = ports.signals
+        self._guard = ports.guard
+        self._render = ports.render
+        self._clock = ports.clock
 
     # ------------------------------------------------------------ create
 
     async def create_transfer(self, actor: User, command: TransferCommand) -> TransferOutcome:
-        actor_id = actor.id  # read now: a rollback below expires ORM instances
+        actor_id, actor_role = actor.id, actor.role  # a rollback below expires ORM instances
         request_hash = command.fingerprint()
         lease = await self._guard.begin(actor_id, command.idempotency_key, request_hash)
         if isinstance(lease, StoredResponse):
             return TransferOutcome(lease, replayed=True)
         try:
-            outcome = await self._execute_once(actor_id, command, request_hash)
+            outcome = await self._execute_once(actor_id, actor_role, command, request_hash)
         except Exception:
             # Nothing was committed. End the transaction first: row locks must never be
             # held across a network call. Then free the key so the client may retry.
@@ -131,14 +158,20 @@ class TransferService:
         return outcome
 
     async def _execute_once(
-        self, actor_id: uuid.UUID, command: TransferCommand, request_hash: str
+        self, actor_id: uuid.UUID, actor_role: Role, command: TransferCommand, request_hash: str
     ) -> TransferOutcome:
         """The database path: correct on its own, with or without Redis."""
         existing = await self._find_previous(actor_id, command)
         if existing is not None:
             return self._replay(existing, request_hash)
+        # First execution: collect network signals now, while no row is locked (ADR-0017).
+        now = self._clock()
+        location = await self._signals.collect(
+            actor_id, command.context.location_country, command.context.ip_address, now
+        )
+        attempt = _Attempt(actor_id, actor_role, command, request_hash, now, location)
         try:
-            return await self._execute(actor_id, command, request_hash)
+            return await self._execute(attempt)
         except DuplicateIdempotencyKeyError:
             # A concurrent duplicate committed first (Redis down, flushed or lock expired):
             # the unique constraint stopped this one before any money moved.
@@ -170,9 +203,8 @@ class TransferService:
             raise RuntimeError(msg)
         return StoredResponse(status, body)
 
-    async def _execute(
-        self, actor_id: uuid.UUID, command: TransferCommand, request_hash: str
-    ) -> TransferOutcome:
+    async def _execute(self, attempt: _Attempt) -> TransferOutcome:
+        actor_id, command, request_hash = attempt.actor_id, attempt.command, attempt.request_hash
         if command.source_account_id == command.destination_account_id:
             raise SameAccountTransferError
         if command.amount > self._settings.max_transfer_amount:
@@ -187,29 +219,20 @@ class TransferService:
             return outcome
         self._validate(source, destination, command.amount)
 
-        assessment = await self._fraud.evaluate(
-            FraudContext(
-                initiated_by=actor_id,
-                source_account_id=source.id,
-                destination_account_id=destination.id,
-                amount=command.amount,
-                currency=source.currency,
-                location_country=command.context.location_country,
-                ip_address=command.context.ip_address,
-                device_id=command.context.device_id,
-            )
-        )
-        verdict = _Verdict(assessment.score, decide(assessment.score, self._settings))
-        transaction = self._new_transaction(actor_id, command, request_hash, source, verdict)
+        # Under the locks: only pre-collected signals, same-transaction reads, computation.
+        decision = await self._fraud.evaluate(await self._fraud_context(attempt, source))
+        transaction = self._new_transaction(attempt, source, decision)
         await self._uow.transactions.add(transaction)  # duplicate key fails here
-        await self._apply(verdict.decision, transaction, source, destination)
+        await self._apply(decision.decision, transaction, source, destination)
+        await self._record_alerts(transaction, decision)
         await self._uow.commit()
 
         logger.info(
             "transfer_processed",
             transaction_id=str(transaction.id),
             status=transaction.status,
-            fraud_score=verdict.score,
+            fraud_score=decision.score,
+            rules=[result.code for result in decision.triggered],
         )
         return TransferOutcome(self._stored_response(transaction), replayed=False)
 
@@ -241,16 +264,32 @@ class TransferService:
         if amount > source.available_balance:
             raise InsufficientFundsError
 
+    async def _fraud_context(self, attempt: _Attempt, source: Account) -> FraudContext:
+        command = attempt.command
+        stats = await self._uow.account_stats.get(source.id)
+        return FraudContext(
+            transfer=DraftTransfer(
+                source_account_id=source.id,
+                destination_account_id=command.destination_account_id,
+                amount=command.amount,
+                currency=source.currency,
+            ),
+            caller_id=attempt.actor_id,
+            caller_role=attempt.actor_role,
+            ip_address=command.context.ip_address,
+            location_country=command.context.location_country,
+            device_id=command.context.device_id,
+            now=attempt.now,
+            stats=snapshot_of(stats),
+            location=attempt.location,
+            data=self._uow.fraud_reads,
+        )
+
     def _new_transaction(
-        self,
-        actor_id: uuid.UUID,
-        command: TransferCommand,
-        request_hash: str,
-        source: Account,
-        verdict: _Verdict,
+        self, attempt: _Attempt, source: Account, decision: FraudDecision
     ) -> Transaction:
-        status = _STATUS_BY_DECISION[verdict.decision]
-        now = utcnow()
+        command, now = attempt.command, attempt.now
+        status = _STATUS_BY_DECISION[decision.decision]
         transaction = Transaction(
             # id and created_at are set here (not at flush) because the stored response
             # is rendered before the INSERT, in the same statement as the row.
@@ -262,13 +301,15 @@ class TransferService:
             currency=source.currency,
             source_account_id=command.source_account_id,
             destination_account_id=command.destination_account_id,
-            initiated_by=actor_id,
+            initiated_by=attempt.actor_id,
             reference=command.description,
             completed_at=now if status is TransactionStatus.COMPLETED else None,
             failure_reason=FRAUD_REJECTED if status is TransactionStatus.REJECTED else None,
-            fraud_score=verdict.score,
+            fraud_score=decision.score,
+            fraud_decision=decision.decision,
+            fraud_evaluation=decision.as_json(),
             idempotency_key=command.idempotency_key,
-            request_hash=request_hash,
+            request_hash=attempt.request_hash,
             location_country=command.context.location_country,
             ip_address=command.context.ip_address,
             device_id=command.context.device_id,
@@ -279,17 +320,36 @@ class TransferService:
 
     async def _apply(
         self,
-        decision: FraudDecision,
+        outcome: FraudOutcome,
         transaction: Transaction,
         source: Account,
         destination: Account,
     ) -> None:
-        if decision is FraudDecision.APPROVED:
+        if outcome is FraudOutcome.APPROVED:
             await post_double_entry(self._uow, transaction, debit=source, credit=destination)
-        elif decision is FraudDecision.FLAGGED:
-            # Reserve the funds; no ledger entries until an analyst approves (ADR-0003).
+            stats = await self._uow.account_stats.get(source.id)
+            if stats is not None:  # under the source lock, same transaction
+                record_completed_amount(stats, transaction.amount)
+        elif outcome is FraudOutcome.FLAGGED:
+            # Reserve the funds; no ledger entries until an analyst approves (ADR-0018).
             source.held_amount += transaction.amount
         # REJECTED: the attempt is recorded, nothing moves.
+
+    async def _record_alerts(self, transaction: Transaction, decision: FraudDecision) -> None:
+        if decision.decision is FraudOutcome.APPROVED:
+            return
+        await self._uow.fraud_alerts.add_all(
+            [
+                FraudAlert(
+                    transaction_id=transaction.id,
+                    rule_code=result.code,
+                    score=result.score,
+                    details=result.details,
+                    created_at=transaction.created_at,
+                )
+                for result in decision.triggered
+            ]
+        )
 
     # ------------------------------------------------------------ read
 

@@ -109,8 +109,10 @@ async def test_fraud_evaluator_receives_the_validated_context(
     await post_transfer(client, alice, source, destination, "10", headers={"X-Device-Id": "d-1"})
 
     [context] = fraud.seen
-    assert (context.initiated_by, context.source_account_id) == (alice.id, source)
-    assert (context.amount, context.currency, context.device_id) == (Decimal(10), "TRY", "d-1")
+    assert (context.caller_id, context.transfer.source_account_id) == (alice.id, source)
+    assert (context.transfer.amount, context.transfer.currency) == (Decimal(10), "TRY")
+    assert context.device_id == "d-1"
+    assert context.location.available  # collected from Redis before the locks
 
 
 # ---------------------------------------------------------------- fraud outcomes
