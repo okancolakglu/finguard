@@ -4,7 +4,7 @@
 RUN := uv run --frozen python -m
 
 .PHONY: help install lint format typecheck audit test test-unit test-integration test-services \
-        check migrations-check up down logs migrate revision loadtest demo explain \
+        check migrations-check up down logs migrate revision loadtest demo explain seed \
         web-install web-check web-gen-api
 
 help: ## Show available targets
@@ -64,6 +64,9 @@ loadtest: ## k6 load test against the compose stack (relaxed limits; results in 
 
 demo: ## Scripted walkthrough: transfers, replay, fraud review, rate limit, reconciliation
 	sh scripts/demo.sh
+
+seed: ## Local-only demo users, accounts and transfers for the web UI (re-runnable)
+	docker compose --profile seed run --rm seed
 
 web-install: ## Install the web UI's dependencies (npm ci)
 	cd web && npm ci

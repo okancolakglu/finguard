@@ -8,7 +8,7 @@ x-app: &app
   env_file:
     - path: .env
       required: false
-  environment:
+  environment: &app-environment
     POSTGRES_HOST: postgres
     POSTGRES_PORT: "5432"
     POSTGRES_USER: ${POSTGRES_USER:-finguard}
@@ -109,6 +109,23 @@ services:
       interval: 10s
       timeout: 3s
       retries: 3
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # `make seed`: local-only demo users, accounts and transfers for the web UI.
+  seed:
+    image: finguard-api:local
+    profiles: ["seed"]
+    command: ["python", "-m", "scripts.seed_demo"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *app-environment
+      SEED_API_URL: http://api:8000
+    volumes:
+      - ./scripts:/srv/scripts:ro
     depends_on:
       api:
         condition: service_healthy
