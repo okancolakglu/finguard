@@ -27,7 +27,7 @@ typecheck: ## mypy --strict
 audit: ## Dependency vulnerabilities (pip-audit) and static security analysis (bandit)
 	uv export --frozen --all-groups --no-emit-project --quiet -o .audit-requirements.txt
 	$(RUN) pip_audit --strict --disable-pip --require-hashes -r .audit-requirements.txt
-	$(RUN) bandit --quiet --recursive app
+	$(RUN) bandit --quiet --recursive app scripts
 
 test-unit: ## Unit tests only (no infrastructure needed)
 	$(RUN) pytest -m "not integration"

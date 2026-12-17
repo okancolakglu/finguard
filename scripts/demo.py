@@ -77,7 +77,8 @@ def request(
         API_URL + path, data=data, headers=all_headers, method=method
     )
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as raw:  # noqa: S310
+        # The URL comes from DEMO_API_URL and points at the local API (http only).
+        with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as raw:  # noqa: S310  # nosec B310
             return _response(raw.status, dict(raw.headers), raw.read())
     except urllib.error.HTTPError as error:
         return _response(error.code, dict(error.headers), error.read())

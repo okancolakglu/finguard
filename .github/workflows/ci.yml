@@ -40,7 +40,7 @@ jobs:
           uv export --frozen --all-groups --no-emit-project --quiet -o audit-requirements.txt
           uv run --frozen python -m pip_audit --strict --disable-pip --require-hashes -r audit-requirements.txt
       - name: bandit
-        run: uv run --frozen python -m bandit --quiet --recursive app
+        run: uv run --frozen python -m bandit --quiet --recursive app scripts
 
   test:
     name: Tests (real Postgres + Redis)

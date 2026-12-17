@@ -66,7 +66,7 @@ get an acknowledgement within a few days.
 
 - **pip-audit** checks every locked dependency (runtime and development, with hashes)
   against the PyPI advisory database. Current result: no known vulnerabilities.
-- **bandit** scans `app/`. Current result: no issues.
+- **bandit** scans `app/` and `scripts/`. Current result: no issues.
 - Ruff's `flake8-bandit` rules (`S`) also run with the linter. Two findings are
   suppressed inline, each with a reason:
   - `app/core/security.py` (`S105`): `ACCESS_TOKEN_TYPE = "access"` is the value of a

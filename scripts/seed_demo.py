@@ -12,7 +12,7 @@ README and is not a secret.
 
 import json
 import os
-import subprocess  # nosec B404 - runs the project's own CLI with a fixed argument list
+import subprocess  # nosec B404
 import sys
 import time
 import urllib.error
@@ -69,7 +69,8 @@ def request(
             API_URL + path, data=data, headers=all_headers, method=method
         )
         try:
-            with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as raw:  # noqa: S310
+            # The URL comes from SEED_API_URL and points at the local API (http only).
+            with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as raw:  # noqa: S310  # nosec B310
                 response = _response(raw.status, dict(raw.headers), raw.read())
         except urllib.error.HTTPError as error:
             response = _response(error.code, dict(error.headers), error.read())
@@ -134,7 +135,8 @@ def ensure_admin() -> Person:
     if login(admin):
         print(f"   {admin.email}: exists")
         return admin
-    result = subprocess.run(  # noqa: S603 # nosec B603 - fixed argv, no shell
+    # subprocess runs only the project's own CLI: fixed argument list, no shell.
+    result = subprocess.run(  # noqa: S603  # nosec B603
         [sys.executable, "-m", "app.cli", "create-admin", "--email", admin.email],
         env={**os.environ, "ADMIN_PASSWORD": PASSWORD},
         capture_output=True,
