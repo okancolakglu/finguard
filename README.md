@@ -54,7 +54,8 @@ Alembic) · Redis 7 · Docker Compose · pytest · uv · ruff · mypy --strict �
 
 ## Quick start
 
-Requires Docker, and `make` (or any POSIX `sh`, such as Git Bash on Windows).
+Requires Docker, and `make` (or any POSIX `sh`, such as Git Bash; on Windows, PowerShell
+also works, see the table below).
 
 ```bash
 cp .env.example .env                  # local defaults; change the secrets for anything shared
@@ -62,8 +63,9 @@ docker compose up --build -d --wait   # Postgres, Redis, migrations, API and wor
 make demo                             # scripted walkthrough of the main flows
 ```
 
-`make demo` (equivalent: `sh scripts/demo.sh`) creates a throwaway admin and runs
-[`scripts/demo.py`](scripts/demo.py) in a container next to the API. It shows a
+`make demo` (equivalent: `sh scripts/demo.sh`, or `scripts/demo.ps1` on Windows without
+`sh`) creates a throwaway admin and runs [`scripts/demo.py`](scripts/demo.py) in a
+container next to the API. It shows a
 completed transfer, an idempotent replay and a reused key, a FLAGGED transfer approved
 and another rejected by an analyst, the transfer rate limit, and a healthy ledger
 reconciliation:
@@ -92,6 +94,7 @@ Every `make` target is a thin wrapper; without `make`:
 | `make up` | `docker compose up --build -d --wait` |
 | `make migrate` | `docker compose run --rm migrate` (also runs on every `up`) |
 | `make demo` | `sh scripts/demo.sh` |
+| `make demo` (Windows without `sh`) | `powershell -ExecutionPolicy Bypass -File scripts/demo.ps1` |
 | `make logs` | `docker compose logs -f api` |
 | `make down` | `docker compose down` |
 | `make loadtest` | `sh loadtest/run.sh` |
