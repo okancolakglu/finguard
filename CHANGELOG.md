@@ -38,6 +38,14 @@ All notable changes to this project are documented here. The format follows
 - Docker image, Docker Compose stack and a CI pipeline running lint, type checks,
   security scans, tests with coverage, a migration check and a Compose smoke test with
   the demo.
+- `scripts/demo.ps1`, the demo walkthrough for Windows without a POSIX shell.
+- README walkthrough with curl (bash) and PowerShell commands, from registration to the
+  ledger check.
+- pre-commit hooks for ruff, ruff format, mypy and basic file checks.
+- Dependabot configuration for Python dependencies, GitHub Actions and the Docker base
+  images.
+- Issue forms, a pull request template and project metadata (license, authors, URLs)
+  in `pyproject.toml`.
 
 ### Changed
 
