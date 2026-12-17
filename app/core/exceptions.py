@@ -130,9 +130,35 @@ class TransferNotFoundError(NotFoundError):
     default_message = "Transfer not found."
 
 
-class TransactionNotFlaggedError(ConflictError):
-    code = "transaction_not_flagged"
-    default_message = "Only a FLAGGED transaction awaiting review can be settled or released."
+# ---------------------------------------------------------------- fraud review
+
+
+class TransactionNotReviewableError(ConflictError):
+    code = "transaction_not_reviewable"
+    default_message = "Only a FLAGGED transaction awaiting review can be approved or rejected."
+
+
+class TransactionAlreadyReviewedError(ConflictError):
+    code = "transaction_already_reviewed"
+    default_message = "The transaction was already reviewed with the opposite decision."
+
+
+class SettlementBlockedError(ConflictError):
+    code = "settlement_blocked"
+    default_message = (
+        "The transfer cannot be settled because an account is not active; "
+        "it stays FLAGGED with its funds held. It can still be rejected."
+    )
+
+
+class FourEyesViolationError(PermissionDeniedError):
+    code = "four_eyes_violation"
+    default_message = "A transaction cannot be reviewed by the user who initiated it."
+
+
+class FraudAlertNotFoundError(NotFoundError):
+    code = "fraud_alert_not_found"
+    default_message = "Fraud alert not found."
 
 
 # ---------------------------------------------------------------- idempotency

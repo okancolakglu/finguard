@@ -26,6 +26,7 @@ from app.services.deposit import DepositService
 from app.services.fraud.base import FraudEvaluator
 from app.services.fraud.registry import build_fraud_engine
 from app.services.fraud.signals import LocationSignalCollector
+from app.services.fraud_review import FraudReviewService
 from app.services.health import HealthService
 from app.services.idempotency import IdempotencyGuard
 from app.services.ledger_integrity import LedgerIntegrityService
@@ -91,6 +92,7 @@ def require_roles(*allowed: Role) -> Callable[[User], User]:
 
 
 AdminUser = Annotated[User, Depends(require_roles(Role.ADMIN))]
+StaffUser = Annotated[User, Depends(require_roles(Role.ANALYST, Role.ADMIN))]
 
 
 # ---------------------------------------------------------------- services
@@ -147,6 +149,10 @@ def get_transfer_service(  # noqa: PLR0913, PLR0917 - wiring only: one argument 
     return TransferService(uow, settings, ports)
 
 
+def get_fraud_review_service(uow: UowDep, clock: ClockDep) -> FraudReviewService:
+    return FraudReviewService(uow, clock)
+
+
 def get_health_service(resources: ResourcesDep) -> HealthService:
     return HealthService(
         probes={
@@ -164,3 +170,4 @@ DepositServiceDep = Annotated[DepositService, Depends(get_deposit_service)]
 HealthServiceDep = Annotated[HealthService, Depends(get_health_service)]
 LedgerIntegrityServiceDep = Annotated[LedgerIntegrityService, Depends(get_ledger_integrity_service)]
 TransferServiceDep = Annotated[TransferService, Depends(get_transfer_service)]
+FraudReviewServiceDep = Annotated[FraudReviewService, Depends(get_fraud_review_service)]
