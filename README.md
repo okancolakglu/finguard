@@ -108,6 +108,9 @@ All endpoints are under `/api/v1`. Authenticate with `Authorization: Bearer <acc
 | `PATCH /admin/accounts/{id}/status` | ADMIN          | Freeze / unfreeze (audited)                   |
 | `POST /admin/accounts/{id}/deposit` | ADMIN          | Deposit from the currency treasury (audited)  |
 | `GET /admin/ledger/verify`     | ADMIN               | Integrity check; `?account_id=` for one account |
+| `POST /transfers`              | any user (source owner) | Idempotent transfer; `Idempotency-Key` header required |
+| `GET /transfers`               | any user            | My transfers, newest first; `?status=&cursor=&limit=` |
+| `GET /transfers/{id}`          | initiator, ANALYST, ADMIN | Current state of a transfer (404 for others) |
 
 Money is always serialized as a string with four decimals, for example `"125.5000"`.
 Request amounts must be strings too. Floats, values <= 0, values with more than four
@@ -168,6 +171,11 @@ erDiagram
         uuid destination_account_id FK
         uuid initiated_by FK
         string reference
+        string idempotency_key "UK with initiated_by"
+        char request_hash "SHA-256 of payload"
+        json response_body "replayed verbatim"
+        smallint fraud_score
+        inet ip_address
     }
     ledger_entries {
         uuid id PK
@@ -197,11 +205,58 @@ Invariants:
 - The sum of all balances, treasury included, is zero. Treasury accounts (one per
   currency) are the counterparty for money entering the system, so their balance goes
   negative.
+- `held_amount` equals the sum of the account's FLAGGED transfers awaiting review.
 - `GET /admin/ledger/verify` checks all of these.
 
 See ADRs [0010](docs/adr/0010-ledger-as-source-of-truth.md),
 [0011](docs/adr/0011-treasury-system-accounts.md) and
 [0012](docs/adr/0012-append-only-enforcement.md).
+
+## Transfer flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant API as POST /transfers
+    participant R as Redis
+    participant DB as PostgreSQL
+    participant F as FraudEvaluator
+
+    C->>API: Idempotency-Key, body
+    API->>R: SET idem:{user}:{key} IN_PROGRESS NX GET EX 60
+    alt key exists
+        R-->>API: COMPLETED (same hash)
+        API-->>C: stored response + Idempotent-Replayed: true
+        Note over API,C: IN_PROGRESS → 409 + Retry-After; other hash → 422
+    else lock acquired (or Redis down: warn and continue)
+        API->>DB: BEGIN; look up (initiated_by, key)
+        API->>DB: SELECT both accounts ORDER BY id FOR UPDATE
+        API->>DB: look up the key again (a duplicate may have committed meanwhile)
+        API->>API: ownership (404), ACTIVE, currency, available balance
+        API->>F: evaluate(context) → score
+        alt score < 40: COMPLETED
+            API->>DB: INSERT transaction + stored response, DEBIT/CREDIT entries, balances
+        else 40 ≤ score < 80: FLAGGED
+            API->>DB: INSERT transaction, held_amount += amount
+        else score ≥ 80: REJECTED
+            API->>DB: INSERT transaction (nothing moves)
+        end
+        API->>DB: COMMIT (UNIQUE violation → rollback, replay the winner)
+        API->>R: SET COMPLETED response EX 86400 (best effort)
+        API-->>C: 201 + body
+    end
+```
+
+Locks are taken in ascending account id order by every money movement, so opposite
+transfers (A→B and B→A) cannot deadlock. No row lock is held across a Redis call.
+Validation failures store nothing and free the key, so a corrected retry can succeed.
+See ADRs [0013](docs/adr/0013-idempotency-design.md) and
+[0014](docs/adr/0014-pessimistic-ordered-locking.md).
+
+Transfer limits and idempotency timings are configurable: `MAX_TRANSFER_AMOUNT`,
+`IDEMPOTENCY_LOCK_TTL_SECONDS`, `IDEMPOTENCY_RESPONSE_TTL_SECONDS`,
+`IDEMPOTENCY_RETRY_AFTER_SECONDS` and `REDIS_SOCKET_TIMEOUT_SECONDS`.
 
 ## Operational endpoints
 

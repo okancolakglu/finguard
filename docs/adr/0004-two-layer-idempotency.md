@@ -1,6 +1,6 @@
 # 0004. Two-layer idempotency
 
-- Status: Accepted
+- Status: Accepted; refined by [0013](0013-idempotency-design.md) (implementation details)
 - Date: 2026-12-16
 
 ## Context

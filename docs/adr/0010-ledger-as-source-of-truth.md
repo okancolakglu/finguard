@@ -24,13 +24,14 @@ staff and reconciliation jobs need to rebuild any balance at any point in time.
   3. the `balance_after` chain is continuous: each entry's value is the previous
      entry's value plus or minus its own amount
   4. the sum of all balances, treasury included, is zero
+  5. per account, `held_amount` equals the sum of its FLAGGED transfers
   It is exposed to admins as `GET /admin/ledger/verify`.
 - Ledger history is read with keyset pagination on `entry_seq`, newest first, through an
   opaque cursor. Offset pagination skips or repeats rows when entries are inserted
   between pages, and it gets slower the deeper you page.
-- Deposits are **not idempotent** yet. A retried admin deposit books twice.
-  The two-layer idempotency of [0004](0004-two-layer-idempotency.md) is to be added
-  to every money-moving endpoint at once.
+- Deposits are **not idempotent**. A retried admin deposit books twice. Transfers are
+  idempotent ([0013](0013-idempotency-design.md)). Deposits can reuse the same
+  mechanism (key + stored response on the transaction row) later.
 
 ## Consequences
 - Any drift between the cache and the ledger can be detected and pinpointed.
