@@ -100,6 +100,193 @@ Every `make` target is a thin wrapper; without `make`:
 | `make loadtest` | `sh loadtest/run.sh` |
 | `make explain` | `docker compose run --rm --no-deps -v "$PWD/scripts:/srv/scripts:ro" api python -m scripts.explain_queries` |
 
+## Try it by hand
+
+The same flow with plain HTTP calls against the running stack from the quick start:
+two customers, two accounts, an admin deposit, a transfer with an `Idempotency-Key`,
+its replay, and the ledger check. The outputs below are from real runs against a fresh
+stack; ids and timestamps will differ on yours.
+
+### Bash (curl)
+
+Needs bash, `curl` and `sed` (Git Bash on Windows works). Two small helpers keep
+access tokens out of the output and login passwords off the command line:
+
+```bash
+API=http://127.0.0.1:8000/api/v1
+JSON='Content-Type: application/json'
+# login EMAIL PASSWORD: prints the access token (the password never appears on a command line)
+login() {
+  printf '{"email": "%s", "password": "%s"}' "$1" "$2" \
+    | curl -s -X POST "$API/auth/login" -H "$JSON" --data @- \
+    | sed -E 's/.*"access_token":"([^"]+)".*/\1/'
+}
+# field NAME: extracts a string field from a JSON response
+field() { sed -E "s/.*\"$1\":\"([^\"]+)\".*/\1/"; }
+```
+
+1. Register two customers (registration always creates a USER) and log them in:
+
+```bash
+curl -s -X POST "$API/auth/register" -H "$JSON" \
+  -d '{"email": "ada@example.com", "password": "violet tram signal orchard"}'; echo
+curl -s -X POST "$API/auth/register" -H "$JSON" \
+  -d '{"email": "bob@example.com", "password": "violet tram signal orchard"}'; echo
+ADA=$(login ada@example.com 'violet tram signal orchard')
+BOB=$(login bob@example.com 'violet tram signal orchard')
+```
+```text
+{"id":"8266c772-4716-455e-bbcc-42f9c44017de","email":"ada@example.com","role":"USER","is_active":true,"created_at":"2026-12-17T11:26:55.654219Z"}
+{"id":"18810e8b-e2fb-4871-ba0c-fdbac5575f55","email":"bob@example.com","role":"USER","is_active":true,"created_at":"2026-12-17T11:26:55.751650Z"}
+```
+
+2. Each opens a EUR account:
+
+```bash
+ADA_ACCOUNT=$(curl -s -X POST "$API/accounts" -H "$JSON" -H "Authorization: Bearer $ADA" \
+  -d '{"currency": "EUR"}' | field id)
+BOB_ACCOUNT=$(curl -s -X POST "$API/accounts" -H "$JSON" -H "Authorization: Bearer $BOB" \
+  -d '{"currency": "EUR"}' | field id)
+curl -s "$API/accounts" -H "Authorization: Bearer $ADA"; echo
+```
+```text
+[{"id":"6aba2f5e-b15d-4300-a6bb-b151674a4bca","owner_id":"8266c772-4716-455e-bbcc-42f9c44017de","currency":"EUR","status":"ACTIVE","balance":"0.0000","held_amount":"0.0000","available_balance":"0.0000","created_at":"2026-12-17T11:26:56.086939Z"}]
+```
+
+3. Create an admin out of band (the CLI reads the password from `ADMIN_PASSWORD`; it
+   must satisfy the password policy) and deposit 1,000.00 from the treasury:
+
+```bash
+read -rsp 'Admin password (12+ characters): ' ADMIN_PASSWORD; echo; export ADMIN_PASSWORD
+docker compose run --rm -e ADMIN_PASSWORD api python -m app.cli create-admin --email admin@example.com
+ADMIN=$(login admin@example.com "$ADMIN_PASSWORD")
+curl -s -X POST "$API/admin/accounts/$ADA_ACCOUNT/deposit" -H "$JSON" \
+  -H "Authorization: Bearer $ADMIN" -d '{"amount": "1000.00", "reference": "Opening balance"}'; echo
+```
+```text
+2026-12-17 11:26:58 [info     ] user_registered                role=ADMIN user_id=26dc160f-4d17-4248-8079-86421bea01a1
+created admin 26dc160f-4d17-4248-8079-86421bea01a1
+{"transaction":{"id":"d087e6b9-3e93-4cd0-a6f4-e50563f4626b","type":"DEPOSIT","status":"COMPLETED","amount":"1000.0000","currency":"EUR","destination_account_id":"6aba2f5e-b15d-4300-a6bb-b151674a4bca","initiated_by":"26dc160f-4d17-4248-8079-86421bea01a1","reference":"Opening balance","created_at":"2026-12-17T11:26:58.999787Z","completed_at":"2026-12-17T11:26:58.998704Z"},"account":{"id":"6aba2f5e-b15d-4300-a6bb-b151674a4bca","owner_id":"8266c772-4716-455e-bbcc-42f9c44017de","currency":"EUR","status":"ACTIVE","balance":"1000.0000","held_amount":"0.0000","available_balance":"1000.0000","created_at":"2026-12-17T11:26:56.086939Z"}}
+```
+
+4. Transfer 125.50 from Ada to Bob with an `Idempotency-Key`, then send the identical
+   request again. The second answer is the stored response, marked as a replay; no
+   money moves twice:
+
+```bash
+KEY="dinner-$(date +%s)"
+TRANSFER="{\"source_account_id\": \"$ADA_ACCOUNT\", \"destination_account_id\": \"$BOB_ACCOUNT\",
+  \"amount\": \"125.50\", \"description\": \"Dinner\"}"
+curl -s -X POST "$API/transfers" -H "$JSON" -H "Authorization: Bearer $ADA" \
+  -H "Idempotency-Key: $KEY" -d "$TRANSFER"; echo
+curl -si -X POST "$API/transfers" -H "$JSON" -H "Authorization: Bearer $ADA" \
+  -H "Idempotency-Key: $KEY" -d "$TRANSFER" | grep -iE '^(HTTP/|idempotent-replayed|\{)'
+```
+```text
+{"id":"127dfc86-8509-41f0-a458-3b57f60fd5b2","status":"COMPLETED","amount":"125.5000","currency":"EUR","source_account_id":"6aba2f5e-b15d-4300-a6bb-b151674a4bca","destination_account_id":"c21397d4-9127-4a2a-ab44-c2e0b9a7918c","description":"Dinner","created_at":"2026-12-17T11:26:59.119256Z","completed_at":"2026-12-17T11:26:59.119256Z"}
+HTTP/1.1 201 Created
+idempotent-replayed: true
+{"id":"127dfc86-8509-41f0-a458-3b57f60fd5b2","status":"COMPLETED","amount":"125.5000","currency":"EUR","source_account_id":"6aba2f5e-b15d-4300-a6bb-b151674a4bca","destination_account_id":"c21397d4-9127-4a2a-ab44-c2e0b9a7918c","description":"Dinner","created_at":"2026-12-17T11:26:59.119256Z","completed_at":"2026-12-17T11:26:59.119256Z"}
+```
+
+5. Ada's ledger (newest first) and the reconciliation of every account:
+
+```bash
+curl -s "$API/accounts/$ADA_ACCOUNT/ledger" -H "Authorization: Bearer $ADA"; echo
+curl -s "$API/admin/ledger/verify" -H "Authorization: Bearer $ADMIN"; echo
+unset ADMIN_PASSWORD
+```
+```text
+{"items":[{"id":"7bd97d6e-6fcd-43d6-a120-ec6b1d2303d2","transaction_id":"127dfc86-8509-41f0-a458-3b57f60fd5b2","entry_seq":2,"direction":"DEBIT","amount":"125.5000","balance_after":"874.5000","created_at":"2026-12-17T11:26:59.126274Z"},{"id":"51b2bc21-464e-45de-b3f5-2f856cbb8ecb","transaction_id":"d087e6b9-3e93-4cd0-a6f4-e50563f4626b","entry_seq":1,"direction":"CREDIT","amount":"1000.0000","balance_after":"1000.0000","created_at":"2026-12-17T11:26:59.007735Z"}],"next_cursor":null}
+{"healthy":true,"discrepancies":[]}
+```
+
+### PowerShell
+
+Windows PowerShell 5.1 or later; no extra tools. Run the blocks in one session:
+
+```powershell
+$Api = 'http://127.0.0.1:8000/api/v1'
+$Password = 'violet tram signal orchard'
+function Invoke-Json($Method, $Path, $Body, $Headers = @{}) {
+    $json = if ($Body -is [string]) { $Body } else { $Body | ConvertTo-Json }
+    Invoke-RestMethod -Method $Method "$Api$Path" -Headers $Headers -ContentType 'application/json' -Body $json
+}
+function Get-AuthHeader($Email, $Secret) {
+    $token = (Invoke-Json Post '/auth/login' @{ email = $Email; password = $Secret }).access_token
+    @{ Authorization = "Bearer $token" }
+}
+```
+
+1. Register and log in two customers, open their accounts:
+
+```powershell
+foreach ($email in 'ada@example.com', 'bob@example.com') {
+    Invoke-Json Post '/auth/register' @{ email = $email; password = $Password } | ConvertTo-Json -Compress
+}
+$Ada = Get-AuthHeader 'ada@example.com' $Password
+$Bob = Get-AuthHeader 'bob@example.com' $Password
+$AdaAccount = Invoke-Json Post '/accounts' @{ currency = 'EUR' } $Ada
+$BobAccount = Invoke-Json Post '/accounts' @{ currency = 'EUR' } $Bob
+$AdaAccount | ConvertTo-Json -Compress
+```
+```text
+{"id":"82efd64c-9850-4b7a-87c7-a7a3c1b2cca1","email":"ada@example.com","role":"USER","is_active":true,"created_at":"2026-12-17T11:28:09.481013Z"}
+{"id":"84f55248-87ec-4c92-a1df-97b7bdbe22ee","email":"bob@example.com","role":"USER","is_active":true,"created_at":"2026-12-17T11:28:09.554881Z"}
+{"id":"be7aa54a-e061-4a1f-aeb7-ce15230ed5a0","owner_id":"82efd64c-9850-4b7a-87c7-a7a3c1b2cca1","currency":"EUR","status":"ACTIVE","balance":"0.0000","held_amount":"0.0000","available_balance":"0.0000","created_at":"2026-12-17T11:28:09.667867Z"}
+```
+
+2. Create the admin (password read as a secure string, passed only through the
+   environment) and deposit:
+
+```powershell
+$secret = Read-Host 'Admin password (12+ characters)' -AsSecureString
+$env:ADMIN_PASSWORD = [System.Net.NetworkCredential]::new('', $secret).Password
+docker compose run --rm -e ADMIN_PASSWORD api python -m app.cli create-admin --email admin@example.com
+$Admin = Get-AuthHeader 'admin@example.com' $env:ADMIN_PASSWORD
+$Deposit = Invoke-Json Post "/admin/accounts/$($AdaAccount.id)/deposit" @{ amount = '1000.00'; reference = 'Opening balance' } $Admin
+$Deposit.account | ConvertTo-Json -Compress
+```
+```text
+2026-12-17 11:28:11 [info     ] user_registered                role=ADMIN user_id=fc7cd171-463b-4835-a3ca-9b737928ae78
+created admin fc7cd171-463b-4835-a3ca-9b737928ae78
+{"id":"be7aa54a-e061-4a1f-aeb7-ce15230ed5a0","owner_id":"82efd64c-9850-4b7a-87c7-a7a3c1b2cca1","currency":"EUR","status":"ACTIVE","balance":"1000.0000","held_amount":"0.0000","available_balance":"1000.0000","created_at":"2026-12-17T11:28:09.667867Z"}
+```
+
+3. Transfer with an `Idempotency-Key`, then replay it:
+
+```powershell
+$Transfer = @{
+    source_account_id      = $AdaAccount.id
+    destination_account_id = $BobAccount.id
+    amount                 = '125.50'
+    description            = 'Dinner'
+} | ConvertTo-Json
+$Headers = $Ada + @{ 'Idempotency-Key' = "dinner-$([guid]::NewGuid())" }
+Invoke-Json Post '/transfers' $Transfer $Headers | ConvertTo-Json -Compress
+$Replay = Invoke-WebRequest -UseBasicParsing -Method Post "$Api/transfers" -Headers $Headers `
+    -ContentType 'application/json' -Body $Transfer
+"$($Replay.StatusCode) Idempotent-Replayed: $($Replay.Headers['Idempotent-Replayed'])"
+```
+```text
+{"id":"fd7622ed-f805-4b9b-91ba-433154af7ef0","status":"COMPLETED","amount":"125.5000","currency":"EUR","source_account_id":"be7aa54a-e061-4a1f-aeb7-ce15230ed5a0","destination_account_id":"a5abcaeb-e3ff-4c6d-adb3-c173a2b4a2cb","description":"Dinner","created_at":"2026-12-17T11:28:12.224934Z","completed_at":"2026-12-17T11:28:12.224934Z"}
+201 Idempotent-Replayed: true
+```
+
+4. Ledger and reconciliation:
+
+```powershell
+(Invoke-RestMethod "$Api/accounts/$($AdaAccount.id)/ledger" -Headers $Ada).items |
+    ForEach-Object { $_ | ConvertTo-Json -Compress }
+Invoke-RestMethod "$Api/admin/ledger/verify" -Headers $Admin | ConvertTo-Json -Compress
+Remove-Item Env:ADMIN_PASSWORD
+```
+```text
+{"id":"9642fadf-680e-468f-a749-a12b8c5685d8","transaction_id":"fd7622ed-f805-4b9b-91ba-433154af7ef0","entry_seq":2,"direction":"DEBIT","amount":"125.5000","balance_after":"874.5000","created_at":"2026-12-17T11:28:12.232972Z"}
+{"id":"93443837-424a-4af3-82c2-b655d27ef300","transaction_id":"f8ddd66c-22ac-4598-85e3-98bcd5cbf4bc","entry_seq":1,"direction":"CREDIT","amount":"1000.0000","balance_after":"1000.0000","created_at":"2026-12-17T11:28:12.205404Z"}
+{"healthy":true,"discrepancies":[]}
+```
+
 ## Architecture
 
 ```mermaid
