@@ -4,7 +4,7 @@
 RUN := uv run --frozen python -m
 
 .PHONY: help install lint format typecheck audit test test-unit test-integration test-services \
-        check up down logs migrate revision loadtest demo explain
+        check migrations-check up down logs migrate revision loadtest demo explain
 
 help: ## Show available targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -40,7 +40,10 @@ test-integration: test-services ## Integration tests against real Postgres + Red
 test: test-services ## Full test suite with coverage
 	$(RUN) pytest --cov
 
-check: lint typecheck audit test ## Everything CI runs (except the Docker smoke test)
+migrations-check: test-services ## Models and migrations agree (alembic check on the test database)
+	set -a && . ./.env.test && set +a && $(RUN) alembic upgrade head && $(RUN) alembic check
+
+check: lint typecheck audit migrations-check test ## Everything CI runs (except the Docker smoke test)
 
 up: ## Build and start the stack (waits for health checks)
 	docker compose up --build -d --wait

@@ -68,6 +68,11 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --frozen
+      - name: Models and migrations agree (alembic check)
+        run: |
+          set -a && . ./.env.test && set +a
+          uv run --frozen alembic upgrade head
+          uv run --frozen alembic check
       - run: uv run --frozen pytest --cov --cov-report=term-missing --cov-report=json
       - uses: actions/upload-artifact@v4
         with:
