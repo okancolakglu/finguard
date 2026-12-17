@@ -5,7 +5,7 @@ RUN := uv run --frozen python -m
 
 .PHONY: help install lint format typecheck audit test test-unit test-integration test-services \
         check migrations-check up down logs migrate revision loadtest demo explain seed \
-        web-install web-check web-gen-api
+        web-install web-check web-gen-api e2e
 
 help: ## Show available targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -76,6 +76,9 @@ web-check: ## Web UI: lint, type check, unit tests and production build
 
 web-gen-api: ## Regenerate the web UI's API types from the running API's /openapi.json
 	cd web && npm run gen:api
+
+e2e: ## Browser end-to-end tests against the compose stack (after `make up seed`)
+	cd web && npx playwright test
 
 explain: ## EXPLAIN (ANALYZE, BUFFERS) of the hot queries against the compose database
 	docker compose run --rm --no-deps -v "$(CURDIR)/scripts:/srv/scripts:ro" api \
