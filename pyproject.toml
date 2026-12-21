@@ -35,7 +35,7 @@ dependencies = [
     "argon2-cffi>=23.1",
     "asyncpg>=0.30",
     "email-validator>=2.2",
-    "fastapi>=0.115",
+    "fastapi>=0.168.3",
     "prometheus-client>=0.21",
     "pydantic>=2.10",
     "pydantic-core>=2.27",
@@ -58,12 +58,12 @@ Changelog = "https://github.com/okancolakglu/finguard/blob/main/CHANGELOG.md"
 dev = [
     "bandit>=1.9.4",
     "httpx>=0.28",
-    "mypy>=1.14",
+    "mypy>=2.5.0",
     "pip-audit>=2.10.1",
     "pytest>=8.3",
     "pytest-asyncio>=0.25",
     "pytest-cov>=6.0",
-    "ruff>=0.9",
+    "ruff>=0.17.8",
     "tzdata>=2024.1 ; sys_platform == 'win32'",
 ]
 
