@@ -655,9 +655,9 @@ sequenceDiagram
     alt key exists
         R-->>API: COMPLETED (same hash)
         API-->>C: stored response + Idempotent-Replayed: true
-        Note over API,C: IN_PROGRESS → 409 + Retry-After; other hash → 422
+        Note over API,C: IN_PROGRESS → 409 + Retry-After, other hash → 422
     else lock acquired (or Redis down: warn and continue)
-        API->>DB: BEGIN; look up (initiated_by, key)
+        API->>DB: BEGIN, look up (initiated_by, key)
         API->>R: record + read location window (first execution only)
         API->>DB: SELECT both accounts ORDER BY id FOR UPDATE (lock_timeout 3 s)
         API->>DB: look up the key again (a duplicate may have committed meanwhile)
